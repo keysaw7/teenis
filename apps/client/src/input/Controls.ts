@@ -5,6 +5,8 @@ import { WORLD_VIEW } from "../view/screen.ts";
 const STICK_RADIUS = 84;
 const STICK_HOME = { x: 175, y: 778 };
 const DEAD_ZONE = 0.2;
+/** Durée minimale d'un appui, en ms : un tap plus court qu'une image compte quand même. */
+const MIN_PRESS = 50;
 const { width } = WORLD_VIEW;
 
 /** Joystick et boutons tactiles, avec le clavier en secours sur ordinateur. */
@@ -59,8 +61,8 @@ export class Controls {
     return {
       moveX: hasKeys ? keyX : this.stick.x,
       moveZ: hasKeys ? keyZ : this.stick.z,
-      jump: this.jump.pressed || down("SPACE"),
-      kick: this.kick.pressed || down("X", "K", "SHIFT"),
+      jump: this.jump.read() || down("SPACE"),
+      kick: this.kick.read() || down("X", "K", "SHIFT"),
     };
   }
 
@@ -103,8 +105,8 @@ export class Controls {
 
   /** Relâche tout quand l'appli passe en arrière-plan. */
   private release(): void {
-    this.jump.release();
-    this.kick.release();
+    this.jump.reset();
+    this.kick.reset();
     this.resetStick();
   }
 
@@ -118,6 +120,9 @@ export class Controls {
 
 class TouchButton {
   private pointerId: number | null = null;
+  /** Appui pas encore pris en compte par le match. */
+  private isPending = false;
+  private pressedAt = 0;
   private readonly button: Phaser.GameObjects.Container;
 
   constructor(
@@ -138,8 +143,11 @@ class TouchButton {
     this.button.setVisible(false);
   }
 
-  get pressed(): boolean {
-    return this.pointerId !== null;
+  /** État du bouton pour cette image. */
+  read(): boolean {
+    const isPressed = this.pointerId !== null || this.isPending;
+    if (performance.now() - this.pressedAt >= MIN_PRESS) this.isPending = false;
+    return isPressed;
   }
 
   /** Distance au bord du bouton, négative à l'intérieur. */
@@ -149,11 +157,18 @@ class TouchButton {
 
   press(id: number): void {
     this.pointerId = id;
+    this.isPending = true;
+    this.pressedAt = performance.now();
     this.button.setScale(0.9);
   }
 
-  release(id?: number): void {
-    if (id !== undefined && id !== this.pointerId) return;
+  reset(): void {
+    this.isPending = false;
+    this.release(this.pointerId);
+  }
+
+  release(id: number | null): void {
+    if (id !== this.pointerId) return;
     this.pointerId = null;
     this.button.setScale(1);
   }
