@@ -54,8 +54,10 @@ export class MenuScene extends Phaser.Scene {
     addButton(this, center, 112, "JOUER", COLORS.yellow, () =>
       this.scene.start("Match", { online: null } satisfies MatchData),
     );
-    addButton(this, center, 295, "INVITER UN AMI", COLORS.blue, () =>
-      this.scene.start("Lobby", { matchId: null } satisfies LobbyData), { font: 62 });
+    addButton(this, center - 171, 295, "INVITER", COLORS.blue, () =>
+      this.scene.start("Lobby", { matchId: null } satisfies LobbyData), { width: 330, font: 50 });
+    addButton(this, center + 171, 295, "REJOINDRE", COLORS.blue, () =>
+      this.scene.start("Join"), { width: 330, font: 50 });
     addButton(this, center, 478, "SKINS", COLORS.purple, () => {}, { badge: "Bientôt" });
   }
 

@@ -1,7 +1,8 @@
+import { randomInt } from "node:crypto";
 import { Room } from "@colyseus/core";
 import type { Client } from "@colyseus/core";
 import {
-  DUEL_ROOM, MSG, SNAPSHOT_EVERY, TICK_RATE, createGame, otherSide, parseInputs, step,
+  CODE_LENGTH, DUEL_ROOM, MSG, SNAPSHOT_EVERY, TICK_RATE, createGame, otherSide, parseInputs, step,
 } from "@jeumaza/shared";
 import type {
   GameState, RoomPhase, Side, SnapshotMessage, StatusMessage, TimedEvent, WelcomeMessage,
@@ -12,6 +13,19 @@ const COUNTDOWN = 3;
 /** Secondes laissées pour revenir : longues avant le match, le temps d'envoyer l'invitation. */
 const RETURN_BEFORE_MATCH = 15 * 60;
 const RETURN_DURING_MATCH = 60;
+
+/** Codes des matchs ouverts. */
+const codes = new Set<string>();
+
+function newCode(): string {
+  const total = 10 ** CODE_LENGTH;
+  if (codes.size >= total / 2) throw new Error("Trop de matchs en cours");
+  let code: string;
+  do code = String(randomInt(total)).padStart(CODE_LENGTH, "0");
+  while (codes.has(code));
+  codes.add(code);
+  return code;
+}
 
 /** Un match 1v1. Le serveur calcule tout ; les clients n'envoient que leurs commandes. */
 export class DuelRoom extends Room {
@@ -32,6 +46,7 @@ export class DuelRoom extends Room {
   private events: TimedEvent[] = [];
 
   override async onCreate(): Promise<void> {
+    this.roomId = newCode();
     // Un message envoyé dès la connexion pourrait arriver avant que le joueur écoute.
     this.onMessage(MSG.ready, (client: Client) => {
       const side = this.sides.get(client.sessionId);
@@ -49,7 +64,7 @@ export class DuelRoom extends Room {
       else this.sendStatus();
     });
     this.setFixedTimestep(() => this.tick(), TICK_RATE);
-    // On ne rejoint qu'avec le lien : le salon n'apparaît pas dans le matchmaking public.
+    // On ne rejoint qu'avec le code ou le lien : le salon n'apparaît pas dans le matchmaking public.
     await this.setPrivate(true);
   }
 
@@ -76,6 +91,10 @@ export class DuelRoom extends Room {
     this.phase = "left";
     this.sendStatus();
     await this.lock();
+  }
+
+  override onDispose(): void {
+    codes.delete(this.roomId);
   }
 
   private enter(client: Client, side: Side): void {

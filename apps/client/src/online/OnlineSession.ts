@@ -79,6 +79,11 @@ export class OnlineSession {
     room.send(MSG.ready);
   }
 
+  /** À taper dans le jeu pour rejoindre ce match. */
+  get code(): string {
+    return this.room.roomId;
+  }
+
   get link(): string {
     return `${location.origin}/?${PARAM}=${this.room.roomId}`;
   }

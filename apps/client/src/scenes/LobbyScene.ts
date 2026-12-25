@@ -2,7 +2,7 @@ import * as Phaser from "phaser";
 import { createGame } from "@jeumaza/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { OnlineSession, forgetMatch } from "../online/OnlineSession.ts";
-import { shareLink } from "../online/share.ts";
+import { shareInvite } from "../online/share.ts";
 import { COLORS, textStyle } from "../theme.ts";
 import { PlayerView } from "../view/PlayerView.ts";
 import { addButton, addSoundButton } from "../view/button.ts";
@@ -26,6 +26,7 @@ export class LobbyScene extends Phaser.Scene {
   private attempt: object | null = null;
   private players!: [PlayerView, PlayerView];
   private title!: Phaser.GameObjects.Text;
+  private code!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
   private action: Phaser.GameObjects.Container | null = null;
   private readonly lineup = createGame().players;
@@ -46,8 +47,9 @@ export class LobbyScene extends Phaser.Scene {
     drawCourt(this);
     addSoundButton(this);
     this.players = [new PlayerView(this, 0), new PlayerView(this, 1)];
-    this.title = this.add.text(CENTER, 240, "", textStyle(64)).setOrigin(0.5).setDepth(500);
-    this.hint = this.add.text(CENTER, 620, "", textStyle(40)).setOrigin(0.5).setDepth(500);
+    this.title = this.add.text(CENTER, 150, "", textStyle(56)).setOrigin(0.5).setDepth(500);
+    this.code = this.add.text(CENTER, 290, "", textStyle(150)).setOrigin(0.5).setDepth(500);
+    this.hint = this.add.text(CENTER, 810, "", textStyle(40)).setOrigin(0.5).setDepth(500);
     addButton(this, 100, 58, "Menu", COLORS.purple, () => {
       if (this.session) this.session.leave();
       else forgetMatch();
@@ -90,13 +92,17 @@ export class LobbyScene extends Phaser.Scene {
         return;
       }
       this.session = session;
-      this.setAction("ENVOYER LE LIEN", () => void this.share(session));
-      this.hint.setText("Le match commence dès qu'il ouvre le lien");
+      this.code.setText(session.code);
+      this.setAction("ENVOYER L'INVITATION", () => void this.share(session));
+      this.hint.setText("Dans le jeu, ton ami touche REJOINDRE et tape ce code");
     } catch (error) {
       if (this.attempt !== attempt || !this.scene.isActive()) return;
       // Le serveur répond avec un code quand le match est complet ou terminé.
       const isRefused = this.matchId !== null && isRefusal(error);
-      if (isRefused) this.fail("Ce match est complet ou terminé", null);
+      if (isRefused) {
+        this.fail("Aucun match libre avec ce code", null);
+        this.setAction("AUTRE CODE", () => this.scene.start("Join"));
+      }
       else this.fail("Serveur injoignable", this.matchId);
     }
   }
@@ -105,20 +111,21 @@ export class LobbyScene extends Phaser.Scene {
     this.matchId = retryId;
     if (!retryId) forgetMatch();
     this.title.setText(message);
+    this.code.setText("");
     this.hint.setText("");
     const label = message === "Serveur injoignable" ? "RÉESSAYER" : "NOUVEAU MATCH";
     this.setAction(label, () => void this.connect());
   }
 
   private async share(session: OnlineSession): Promise<void> {
-    const isCopied = await shareLink(session.link);
+    const isCopied = await shareInvite(session.code, session.link);
     if (isCopied && this.scene.isActive()) this.hint.setText("Lien copié, envoie-le à ton ami");
   }
 
   private setAction(label: string | null, onClick = () => {}): void {
     this.action?.destroy();
     this.action = label
-      ? addButton(this, CENTER, 430, label, COLORS.blue, onClick, { font: 60 })
+      ? addButton(this, CENTER, 475, label, COLORS.blue, onClick, { font: 52 })
       : null;
   }
 }

@@ -38,7 +38,8 @@ Clavier : flèches ou ZQSD pour bouger et viser, espace pour sauter, X pour frap
 
 ## Match en ligne
 
-« Inviter un ami » crée un match privé et donne un lien `?match=…`. Le serveur calcule tout.
+« Inviter » crée un match privé avec un code à 4 chiffres, à taper dans « Rejoindre ». Le lien
+`?match=code` marche aussi, mais il s'ouvre dans le navigateur et pas dans l'app installée. Le serveur calcule tout.
 Le téléphone joue ses propres commandes sans attendre, puis se recale sur chaque état reçu
 (`apps/client/src/online/OnlineMatch.ts`). Après une coupure ou un rechargement de la page, le joueur
 a 60 secondes pour reprendre sa place.

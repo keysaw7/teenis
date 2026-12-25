@@ -2,6 +2,8 @@ import { clampMove } from "./simulation.ts";
 import type { GameEvent, GameState, PlayerInput, Side } from "./types.ts";
 
 export const DUEL_ROOM = "duel";
+/** Un match se rejoint avec un code à 4 chiffres, facile à dicter. */
+export const CODE_LENGTH = 4;
 export const DEFAULT_SERVER_PORT = 2567;
 /** Un état envoyé tous les 3 ticks, soit 20 fois par seconde. */
 export const SNAPSHOT_EVERY = 3;

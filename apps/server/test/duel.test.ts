@@ -28,6 +28,7 @@ const until = (read: () => unknown, value: unknown, timeout = 6000) =>
 
 it("un match par invitation, avec coupure, retour puis départ", async () => {
   const host = await new Client(URL).create(DUEL_ROOM);
+  expect(host.roomId).toMatch(/^\d{4}$/);
   const a = watch(host);
   await until(() => a.status?.phase, "waiting");
   const guest = await new Client(URL).joinById(host.roomId);
