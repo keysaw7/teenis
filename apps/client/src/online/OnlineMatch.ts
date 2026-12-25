@@ -1,5 +1,5 @@
 import {
-  DT, TARGET_BUFFER, attackDir, createGame, otherSide, step,
+  DT, NO_INPUT, TARGET_BUFFER, attackDir, createGame, otherSide, step,
 } from "@jeumaza/shared";
 import type {
   GameEvent, GameState, InputMessage, PlayerInput, Side, SnapshotMessage,
@@ -35,7 +35,7 @@ export class OnlineMatch implements Match {
     { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 },
   ];
   private pending: InputMessage[] = [];
-  private theirInput: PlayerInput = { moveX: 0, moveZ: 0, jump: false, kick: false };
+  private theirInput: PlayerInput = NO_INPUT;
   private accumulator = 0;
   private pace = 1;
   private events: GameEvent[] = [];

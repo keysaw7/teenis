@@ -8,6 +8,7 @@ export interface PlayerInput {
   moveZ: number;
   jump: boolean;
   kick: boolean;
+  head: boolean;
 }
 
 export interface PlayerState {
@@ -18,11 +19,14 @@ export interface PlayerState {
   vx: number;
   vy: number;
   vz: number;
-  /** Temps restant pendant lequel la frappe peut toucher. */
+  /** Temps restant pendant lequel la frappe, du pied ou de la tête, peut toucher. */
   kickActive: number;
   kickCooldown: number;
   jumpHeld: boolean;
   kickHeld: boolean;
+  headHeld: boolean;
+  /** La dernière frappe est un coup de tête. */
+  isHeading: boolean;
 }
 
 export interface BallState {
@@ -62,7 +66,7 @@ export interface GameState {
 }
 
 export type GameEvent =
-  | { type: "kick"; side: Side; smash: boolean; x: number; y: number; z: number }
+  | { type: "kick"; side: Side; smash: boolean; head: boolean; x: number; y: number; z: number }
   | { type: "bounce"; x: number; z: number; speed: number }
   | { type: "net" }
   | { type: "point"; side: Side; reason: PointReason }

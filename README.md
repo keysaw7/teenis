@@ -26,7 +26,7 @@ ouvre l'adresse « Network » affichée dans le terminal.
 | `npm run typecheck` | Vérification TypeScript |
 | `npm run build` | Version de production dans `apps/client/dist` |
 
-Clavier : flèches ou ZQSD pour bouger et viser, espace pour sauter, X pour frapper.
+Clavier : flèches ou ZQSD pour bouger et viser, espace pour sauter, X pour frapper, C pour la tête.
 
 ## Structure
 

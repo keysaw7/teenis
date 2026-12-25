@@ -1,9 +1,9 @@
-import { BALL, COURT, DT, KICK, PLAYER, RULES } from "./config.ts";
+import { BALL, COURT, DT, HEAD, KICK, PLAYER, RULES } from "./config.ts";
 import type {
   BallState, GameEvent, GameState, PlayerInput, PlayerState, PointReason, Side,
 } from "./types.ts";
 
-export const NO_INPUT: PlayerInput = { moveX: 0, moveZ: 0, jump: false, kick: false };
+export const NO_INPUT: PlayerInput = { moveX: 0, moveZ: 0, jump: false, kick: false, head: false };
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const approach = (v: number, target: number, step: number) =>
@@ -25,6 +25,7 @@ function createPlayer(side: Side): PlayerState {
     x: -attackDir(side) * PLAYER.spawnX, y: 0, z: 0,
     vx: 0, vy: 0, vz: 0,
     kickActive: 0, kickCooldown: 0, jumpHeld: false, kickHeld: false,
+    headHeld: false, isHeading: false,
   };
 }
 
@@ -103,7 +104,8 @@ export function step(state: GameState, inputs: readonly [PlayerInput, PlayerInpu
   if (state.phase === "serve") {
     holdBall(state);
     const isReady = state.phaseTime >= RULES.serveDelay;
-    const wantsServe = state.players[state.server].kickActive > 0;
+    const server = state.players[state.server];
+    const wantsServe = server.kickActive > 0 && !server.isHeading;
     if ((isReady && wantsServe) || state.phaseTime >= RULES.serveLimit) {
       state.phase = "rally";
       kickBall(state, state.server, inputs[state.server], events);
@@ -119,7 +121,7 @@ export function step(state: GameState, inputs: readonly [PlayerInput, PlayerInpu
   }
 
   const receiver = otherSide(state.hitter);
-  if (state.players[receiver].kickActive > 0 && isInReach(state, receiver)) {
+  if (state.players[receiver].kickActive > 0 && isInReach(state, receiver, state.players[receiver].isHeading)) {
     kickBall(state, receiver, inputs[receiver], events);
   }
   return events;
@@ -137,11 +139,15 @@ function movePlayer(p: PlayerState, input: PlayerInput, side: Side, isServing: b
 
   p.kickActive = Math.max(0, p.kickActive - DT);
   p.kickCooldown = Math.max(0, p.kickCooldown - DT);
-  if (input.kick && !p.kickHeld && p.kickCooldown === 0) {
+  const wantsKick = input.kick && !p.kickHeld;
+  const wantsHead = input.head && !p.headHeld && !isServing;
+  if ((wantsKick || wantsHead) && p.kickCooldown === 0) {
     p.kickActive = KICK.activeTime;
     p.kickCooldown = KICK.cooldown;
+    p.isHeading = !wantsKick;
   }
   p.kickHeld = input.kick;
+  p.headHeld = input.head;
 
   p.vy -= PLAYER.gravity * DT;
   p.x += p.vx * DT;
@@ -166,14 +172,19 @@ function movePlayer(p: PlayerState, input: PlayerInput, side: Side, isServing: b
   }
 }
 
-export function isInReach(state: GameState, side: Side): boolean {
+/** Le ballon est-il à portée du pied, ou de la tête si `isHeading` ? */
+export function isInReach(state: GameState, side: Side, isHeading = false): boolean {
   const { ball } = state;
   const p = state.players[side];
   const dir = attackDir(side);
   // Pas de frappe par-dessus le filet, dans le camp adverse.
   if (ball.x * dir > 0) return false;
   const height = ball.y - p.y;
-  const distance = length(ball.x - (p.x + dir * KICK.forward), ball.z - p.z);
+  const { forward } = isHeading ? HEAD : KICK;
+  const distance = length(ball.x - (p.x + dir * forward), ball.z - p.z);
+  if (isHeading) {
+    return distance <= HEAD.reach && height >= HEAD.minHeight && height <= HEAD.maxHeight;
+  }
   return distance <= KICK.reach && height > -BALL.radius && height <= KICK.reachHeight;
 }
 
@@ -182,7 +193,8 @@ function kickBall(state: GameState, side: Side, input: PlayerInput, events: Game
   const p = state.players[side];
   const dir = attackDir(side);
   const isServe = state.rally === 0;
-  const smash = p.y > 0 && ball.y >= KICK.smashHeight;
+  const head = !isServe && p.isHeading;
+  const smash = !head && p.y > 0 && ball.y >= KICK.smashHeight;
 
   p.kickActive = 0;
   state.hitter = side;
@@ -195,17 +207,17 @@ function kickBall(state: GameState, side: Side, input: PlayerInput, events: Game
   const move = clampMove(input.moveX, input.moveZ);
   const aim = move.x * dir;
   const depth = aim >= 0 ? 0.66 + aim * 0.24 : 0.66 + aim * 0.34;
-  const stretch = isServe ? 0 : (ball.z - p.z) * KICK.stretch;
+  const stretch = isServe ? 0 : (ball.z - p.z) * (head ? HEAD : KICK).stretch;
   const targetX = dir * depth * COURT.halfLength;
   const targetZ = move.z * 0.8 * COURT.halfWidth + stretch;
 
   const time = smash
     ? smashTime(ball, targetX, targetZ, gravity)
-    : loftTime(ball, targetX, gravity);
+    : loftTime(ball, targetX, gravity, head ? HEAD.loft : KICK.loft);
   ball.vx = (targetX - ball.x) / time;
   ball.vz = (targetZ - ball.z) / time;
   ball.vy = riseFor(ball, time, gravity);
-  events.push({ type: "kick", side, smash, x: ball.x, y: ball.y, z: ball.z });
+  events.push({ type: "kick", side, smash, head, x: ball.x, y: ball.y, z: ball.z });
 }
 
 /** Vitesse verticale pour toucher le sol dans exactement `time` secondes. */
@@ -219,8 +231,8 @@ function clearsNet(ball: BallState, targetX: number, time: number, gravity: numb
   return y > COURT.netHeight + BALL.radius + 10;
 }
 
-function loftTime(ball: BallState, targetX: number, gravity: number): number {
-  const apex = Math.max(ball.y, COURT.netHeight) + KICK.loft;
+function loftTime(ball: BallState, targetX: number, gravity: number, loft: number): number {
+  const apex = Math.max(ball.y, COURT.netHeight) + loft;
   let time =
     Math.sqrt((2 * (apex - ball.y)) / gravity) + Math.sqrt((2 * (apex - BALL.radius)) / gravity);
   for (let i = 0; i < 20 && !clearsNet(ball, targetX, time, gravity); i++) time *= 1.05;

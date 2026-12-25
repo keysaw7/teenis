@@ -127,6 +127,46 @@ describe("joueurs", () => {
   });
 });
 
+describe("coup de tête", () => {
+  const shoot = (ball: Partial<GameState["ball"]>, over: Partial<PlayerInput>) => {
+    const game = rally(ball);
+    Object.assign(game.players[0], { x: -330 });
+    const kick = step(game, [input(over), NO_INPUT]).find((e) => e.type === "kick");
+    return { kick, game };
+  };
+
+  it("prend un ballon trop haut pour le pied, mais pas un ballon bas", () => {
+    expect(shoot({ y: 245 }, { kick: true }).kick).toBeUndefined();
+    expect(shoot({ y: 245 }, { head: true }).kick).toMatchObject({ head: true, smash: false });
+    expect(shoot({ y: 80 }, { head: true }).kick).toBeUndefined();
+  });
+
+  it("demande d'être mieux placé que du pied", () => {
+    expect(shoot({ y: 180, z: 95 }, { kick: true }).kick).toBeDefined();
+    expect(shoot({ y: 180, z: 95 }, { head: true }).kick).toBeUndefined();
+  });
+
+  it("renvoie plus vite que le pied, au-dessus du filet et dans le court", () => {
+    for (const moveX of [-1, 0, 1]) {
+      for (const moveZ of [-1, 0, 1]) {
+        const { game } = shoot({ y: 180 }, { head: true, moveX, moveZ });
+        const foot = shoot({ y: 180 }, { kick: true, moveX, moveZ }).game;
+        expect(game.ball.vx).toBeGreaterThan(foot.ball.vx * 1.15);
+        const events = runUntil(game, "bounce");
+        expect(events.some((e) => e.type === "net")).toBe(false);
+        expect(isInCourt(game.ball.x, game.ball.z)).toBe(true);
+      }
+    }
+  });
+
+  it("ne sert pas", () => {
+    const game = createGame();
+    for (let i = 0; i < TICK_RATE; i++) step(game, idle);
+    for (let i = 0; i < 10; i++) step(game, [input({ head: i % 2 === 0 }), NO_INPUT]);
+    expect(game.phase).toBe("serve");
+  });
+});
+
 describe("bots", () => {
   it("jouent un match complet et déterministe", () => {
     const run = () => {
@@ -167,5 +207,7 @@ describe("parseInput", () => {
     expect(parseInput({ ...valid, moveX: NaN })).toBeNull();
     expect(parseInput({ ...valid, jump: 1 })).toBeNull();
     expect(parseInput(null)).toBeNull();
+    // Un téléphone resté sur une ancienne version n'envoie pas `head`.
+    expect(parseInput(valid)?.head).toBe(false);
   });
 });

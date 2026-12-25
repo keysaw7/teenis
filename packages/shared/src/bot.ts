@@ -12,6 +12,7 @@ const BOT = {
   /** Erreur de placement maximale, en unités du monde. */
   error: 105,
   smashChance: 0.35,
+  headChance: 0.3,
 } as const;
 
 /** Nombre entre 0 et 1, stable pendant toute une frappe : le bot n'hésite pas. */
@@ -42,10 +43,10 @@ function meetingPoint(state: GameState): { x: number; z: number; landsIn: boolea
   return { x, z, landsIn };
 }
 
-/** Où intercepter le ballon en l'air avant son rebond, s'il redescend assez près du filet. */
-function smashPoint(state: GameState): { x: number; z: number; landsIn: boolean } | null {
+/** Où intercepter le ballon à cette hauteur avant son rebond, s'il redescend assez près du filet. */
+function airPoint(state: GameState, height: number): { x: number; z: number; landsIn: boolean } | null {
   const { ball } = state;
-  const t = timeToHeight(ball, 220, ballGravity(state.rally));
+  const t = timeToHeight(ball, height, ballGravity(state.rally));
   if (state.hasBounced || t === null) return null;
   const x = ball.x + ball.vx * t;
   const isClose = x * attackDir(state.hitter) > 60 && Math.abs(x) < COURT.halfLength * 0.8;
@@ -63,7 +64,7 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     const dz = z - me.z;
     const gap = Math.sqrt(dx * dx + dz * dz);
     const speed = gap < 12 ? 0 : Math.min(1, gap / 60) * BOT.speed;
-    return { moveX: gap && (dx / gap) * speed, moveZ: gap && (dz / gap) * speed, jump, kick };
+    return { moveX: gap && (dx / gap) * speed, moveZ: gap && (dz / gap) * speed, jump, kick, head: false };
   };
 
   // Vise loin de l'adversaire en largeur, avec des surprises.
@@ -73,6 +74,7 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     moveZ: (noise(state, side, 4) < 0.7 ? away : -away) * (0.2 + 0.6 * noise(state, side, 5)),
     jump: false,
     kick: true,
+    head: false,
   };
 
   if (state.phase === "serve" && state.server === side) {
@@ -85,12 +87,14 @@ export function botInput(state: GameState, side: Side): PlayerInput {
   if (state.sinceKick < BOT.reaction) return goTo(me.x, me.z);
 
   // S'il est déjà assez près, il prend le ballon en l'air au lieu d'attendre le rebond.
-  const highPoint = smashPoint(state);
-  const smashSpot =
-    highPoint && Math.abs(highPoint.x - me.x) < 170 && Math.abs(highPoint.z - me.z) < 170
-      ? highPoint
-      : null;
-  const target = smashSpot ?? meetingPoint(state);
+  const nearby = (height: number) => {
+    const point = airPoint(state, height);
+    return point && Math.abs(point.x - me.x) < 170 && Math.abs(point.z - me.z) < 170 ? point : null;
+  };
+  // Parfois de la tête, sinon en smash.
+  const headSpot = noise(state, side, 7) < BOT.headChance ? nearby(200) : null;
+  const smashSpot = headSpot ? null : nearby(220);
+  const target = headSpot ?? smashSpot ?? meetingPoint(state);
   // Le ballon va sortir : on le laisse filer.
   if (!target.landsIn) return goTo(homeX, 0);
 
@@ -99,6 +103,9 @@ export function botInput(state: GameState, side: Side): PlayerInput {
   const moving = goTo(target.x - dir * 30 + errorX, target.z + errorZ);
   const isAbove = ball.y < 290 && Math.abs(ball.x - me.x) < 120 && Math.abs(ball.z - me.z) < 90;
   if (smashSpot && isAbove && me.y === 0) return { ...moving, jump: !me.jumpHeld };
+  if (headSpot && ball.vy < 0 && !me.headHeld && isInReach(state, side, true)) {
+    return { ...aim, kick: false, head: true };
+  }
   if (!isInReach(state, side) || me.kickHeld) return moving;
 
   if (me.y > 0) return ball.y >= KICK.smashHeight ? aim : moving;

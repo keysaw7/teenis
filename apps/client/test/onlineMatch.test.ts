@@ -93,7 +93,7 @@ it("sa propre frappe part tout de suite, sans attendre le serveur", () => {
   const sent: InputMessage[] = [];
   let seq = 0;
   const match = new OnlineMatch(0, () => ++seq, (inputs) => sent.push(...inputs));
-  const idle = { moveX: 0, moveZ: 0, jump: false, kick: false };
+  const idle = { moveX: 0, moveZ: 0, jump: false, kick: false, head: false };
   const state = createGame();
   state.phaseTime = 1;
   match.receive({ state, events: [], acks: [0, 0], inputs: [idle, idle], buffered: [2, 0] });

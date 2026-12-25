@@ -64,13 +64,13 @@ export interface SnapshotMessage {
 /** Ne fait jamais confiance au client : renvoie null si le message est invalide. */
 export function parseInput(raw: unknown): InputMessage | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { seq, moveX, moveZ, jump, kick } = raw as Record<string, unknown>;
+  const { seq, moveX, moveZ, jump, kick, head } = raw as Record<string, unknown>;
   if (typeof seq !== "number" || !Number.isSafeInteger(seq) || seq < 0) return null;
   if (typeof moveX !== "number" || !Number.isFinite(moveX)) return null;
   if (typeof moveZ !== "number" || !Number.isFinite(moveZ)) return null;
   if (typeof jump !== "boolean" || typeof kick !== "boolean") return null;
   const move = clampMove(moveX, moveZ);
-  return { seq, moveX: move.x, moveZ: move.z, jump, kick };
+  return { seq, moveX: move.x, moveZ: move.z, jump, kick, head: head === true };
 }
 
 /** Les commandes valides d'un message, dans l'ordre reçu. */
