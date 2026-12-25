@@ -20,6 +20,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   preload(): void {
+    const bar = document.querySelector<HTMLProgressElement>("#loading progress");
+    this.load.on("progress", (value: number) => {
+      if (bar) bar.value = value;
+    });
     GameAudio.forScene(this).preload(this);
     preloadStadium(this);
     preloadButtons(this);
@@ -30,6 +34,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    document.getElementById("loading")?.remove();
     GameAudio.forScene(this).enter("menu");
     addSoundButton(this);
     const center = WORLD_VIEW.width / 2;
