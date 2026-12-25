@@ -1,0 +1,52 @@
+import * as Phaser from "phaser";
+import { createGame } from "@jeumaza/shared";
+import { GameAudio } from "../audio/GameAudio.ts";
+import { Controls } from "../input/Controls.ts";
+import { COLORS } from "../theme.ts";
+import { Effects } from "../view/Effects.ts";
+import { BallView } from "../view/BallView.ts";
+import { PlayerView } from "../view/PlayerView.ts";
+import { addButton, addSoundButton, preloadButtons } from "../view/button.ts";
+import { drawCourt } from "../view/court.ts";
+import { WORLD_VIEW } from "../view/screen.ts";
+import { addStadium, preloadStadium } from "../view/stadium.ts";
+
+export class MenuScene extends Phaser.Scene {
+  private players!: [PlayerView, PlayerView];
+  private readonly lineup = createGame().players;
+
+  constructor() {
+    super("Menu");
+  }
+
+  preload(): void {
+    GameAudio.forScene(this).preload(this);
+    preloadStadium(this);
+    preloadButtons(this);
+    Effects.preload(this);
+    PlayerView.preload(this);
+    BallView.preload(this);
+    Controls.preload(this);
+  }
+
+  create(): void {
+    GameAudio.forScene(this).enter("menu");
+    addSoundButton(this);
+    const center = WORLD_VIEW.width / 2;
+    addStadium(this);
+    drawCourt(this);
+    this.players = [new PlayerView(this, 0), new PlayerView(this, 1)];
+    new BallView(this).update(0, 50, 374, 0.2, 2.5);
+
+    addButton(this, center, 112, "JOUER", COLORS.yellow, () => this.scene.start("Match"));
+    addButton(this, center, 295, "INVITER UN AMI", COLORS.blue, () => {}, { font: 62, badge: "Bientôt" });
+    addButton(this, center, 478, "SKINS", COLORS.purple, () => {}, { badge: "Bientôt" });
+  }
+
+  override update(_time: number, deltaMs: number): void {
+    for (const side of [0, 1] as const) {
+      const x = side === 0 ? -530 : 530;
+      this.players[side].update(this.lineup[side], x, 0, 300, deltaMs / 1000, null, 2.5);
+    }
+  }
+}

@@ -1,0 +1,68 @@
+/**
+ * Tous les réglages de gameplay, en unités du monde et en secondes.
+ * Repère 3D centré au pied du filet : x = longueur (gauche/droite),
+ * z = largeur (positif vers le spectateur), y = hauteur.
+ */
+export const TICK_RATE = 60;
+export const DT = 1 / TICK_RATE;
+
+/** Proportions d'un court de tennis : environ deux fois plus long que large. */
+export const COURT = {
+  halfLength: 700,
+  halfWidth: 330,
+  netHeight: 90,
+  /** Espace pour courir derrière la ligne de fond et sur les côtés. */
+  marginX: 120,
+  marginZ: 50,
+} as const;
+
+export const PLAYER = {
+  height: 190,
+  /** Distance minimale au filet. */
+  netGap: 45,
+  runSpeed: 520,
+  groundAccel: 4600,
+  airAccel: 1500,
+  gravity: 2300,
+  jumpSpeed: 800,
+  /** Distance au filet au début du point. */
+  spawnX: 560,
+} as const;
+
+export const BALL = {
+  radius: 20,
+  gravity: 1150,
+  bounce: 0.72,
+  /** Part de vitesse horizontale gardée au rebond. */
+  grip: 0.6,
+  /** Le ballon accélère à chaque frappe de l'échange, jusqu'à la limite. */
+  rallyPace: 0.06,
+  maxPace: 2.2,
+} as const;
+
+export const KICK = {
+  /** Zone de frappe : un cylindre centré juste devant le joueur. */
+  forward: 22,
+  reach: 112,
+  reachHeight: 215,
+  /** Une frappe un peu en avance touche encore pendant ce temps. */
+  activeTime: 0.16,
+  cooldown: 0.36,
+  /** Hauteur du sommet de la cloche au-dessus du ballon ou du filet. */
+  loft: 150,
+  smashSpeed: 1350,
+  /** En l'air, un ballon au moins à cette hauteur part en smash. */
+  smashHeight: 185,
+  /** Frapper un ballon loin du corps dévie le tir d'autant : viser les lignes devient risqué. */
+  stretch: 0.9,
+} as const;
+
+export const RULES = {
+  pointsToWin: 7,
+  lead: 2,
+  /** À ce score, un seul point d'écart suffit. */
+  hardCap: 10,
+  serveDelay: 0.6,
+  serveLimit: 8,
+  pointPause: 1.7,
+} as const;

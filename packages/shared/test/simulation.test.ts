@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import {
+  BALL, COURT, NO_INPUT, PLAYER, RULES, TICK_RATE, botInput, createGame, isInCourt, parseInput, step,
+} from "../src/index.ts";
+import type { GameEvent, GameState, PlayerInput } from "../src/index.ts";
+
+const input = (over: Partial<PlayerInput> = {}): PlayerInput => ({ ...NO_INPUT, ...over });
+const idle: [PlayerInput, PlayerInput] = [NO_INPUT, NO_INPUT];
+
+/** Échange en cours : le bleu vient de frapper, le ballon est côté orange. */
+function rally(ball: Partial<GameState["ball"]>): GameState {
+  const game = createGame();
+  game.phase = "rally";
+  game.hitter = 1;
+  game.rally = 1;
+  game.ball = { x: -300, y: 300, z: 0, vx: 0, vy: 0, vz: 0, ...ball };
+  return game;
+}
+
+function runUntil(game: GameState, type: GameEvent["type"]): GameEvent[] {
+  const all: GameEvent[] = [];
+  for (let i = 0; i < 600; i++) {
+    const events = step(game, idle);
+    all.push(...events);
+    if (events.some((e) => e.type === type)) return all;
+  }
+  throw new Error(`événement « ${type} » jamais reçu`);
+}
+
+describe("service", () => {
+  it("passe le filet et tombe dans le court, quelle que soit la visée", () => {
+    for (const moveX of [-1, 0, 1]) {
+      for (const moveZ of [-1, 0, 1]) {
+        const game = createGame();
+        for (let i = 0; i < TICK_RATE; i++) step(game, idle);
+        expect(game.phase).toBe("serve");
+        step(game, [input({ kick: true, moveX, moveZ }), NO_INPUT]);
+        expect(game.phase).toBe("rally");
+        const events = runUntil(game, "bounce");
+        expect(events.some((e) => e.type === "net")).toBe(false);
+        expect(game.ball.x).toBeGreaterThan(0);
+        expect(isInCourt(game.ball.x, game.ball.z)).toBe(true);
+        expect(game.ball.z * moveZ).toBeGreaterThanOrEqual(0);
+        if (moveZ !== 0) expect(Math.abs(game.ball.z)).toBeGreaterThan(100);
+      }
+    }
+  });
+
+  it("part tout seul si le serveur attend trop", () => {
+    const game = createGame();
+    for (let i = 0; i <= RULES.serveLimit * TICK_RATE + 1; i++) step(game, idle);
+    expect(game.phase).not.toBe("serve");
+  });
+});
+
+describe("règles", () => {
+  it("deux rebonds : point pour le frappeur", () => {
+    const game = rally({});
+    runUntil(game, "point");
+    expect(game.lastPoint).toEqual({ side: 1, reason: "doubleBounce" });
+    expect(game.score).toEqual([0, 1]);
+  });
+
+  it("dehors en longueur ou en largeur : faute du frappeur", () => {
+    for (const ball of [{ x: -COURT.halfLength - 50 }, { z: COURT.halfWidth + 50 }]) {
+      const game = rally(ball);
+      runUntil(game, "point");
+      expect(game.lastPoint).toEqual({ side: 0, reason: "out" });
+    }
+  });
+
+  it("le filet arrête un ballon trop bas : faute du frappeur", () => {
+    const game = rally({ x: 100, y: 60, vx: -900 });
+    const events = runUntil(game, "point");
+    expect(events.some((e) => e.type === "net")).toBe(true);
+    expect(game.lastPoint).toEqual({ side: 0, reason: "net" });
+  });
+
+  it("gagne à 7 avec 2 points d'écart", () => {
+    const end = (score: [number, number]) => {
+      const game = rally({});
+      game.score = score;
+      runUntil(game, "point");
+      for (let i = 0; i < 2 * TICK_RATE; i++) step(game, idle);
+      return game;
+    };
+    expect(end([0, 6])).toMatchObject({ phase: "finished", winner: 1 });
+    expect(end([6, 6]).phase).toBe("serve");
+    expect(end([9, 9])).toMatchObject({ phase: "finished", winner: 1 });
+  });
+});
+
+describe("joueurs", () => {
+  it("se déplacent en longueur et en largeur sans passer le filet", () => {
+    const game = rally({ y: 9000 });
+    for (let i = 0; i < 3 * TICK_RATE; i++) {
+      step(game, [input({ moveX: 1, moveZ: 1 }), input({ moveX: -1, moveZ: -1 })]);
+    }
+    expect(game.players[0].x).toBe(-PLAYER.netGap);
+    expect(game.players[1].x).toBe(PLAYER.netGap);
+    expect(game.players[0].z).toBe(COURT.halfWidth + COURT.marginZ);
+    expect(game.players[1].z).toBe(-COURT.halfWidth - COURT.marginZ);
+  });
+
+  it("ne frappent pas un ballon hors de portée en largeur", () => {
+    const kickFrom = (z: number) => {
+      const game = rally({ y: 80, z: 200 });
+      Object.assign(game.players[0], { x: -330, z });
+      return step(game, [input({ kick: true }), NO_INPUT]).map((e) => e.type);
+    };
+    expect(kickFrom(0)).toEqual([]);
+    expect(kickFrom(150)).toEqual(["kick"]);
+  });
+
+  it("smashent en l'air, plus vite qu'au sol", () => {
+    const shot = (y: number, ballY: number) => {
+      const game = rally({ y: ballY });
+      Object.assign(game.players[0], { x: -330, y });
+      const kick = step(game, [input({ kick: true }), NO_INPUT]).find((e) => e.type === "kick");
+      return { smash: kick?.type === "kick" && kick.smash, speed: game.ball.vx };
+    };
+    const ground = shot(0, 90);
+    const air = shot(130, 280);
+    expect(ground.smash).toBe(false);
+    expect(air.smash).toBe(true);
+    expect(air.speed).toBeGreaterThan(ground.speed * 1.2);
+  });
+});
+
+describe("bots", () => {
+  it("jouent un match complet et déterministe", () => {
+    const run = () => {
+      const game = createGame();
+      while (game.phase !== "finished" && game.tick < 20 * 60 * TICK_RATE) {
+        step(game, [botInput(game, 0), botInput(game, 1)]);
+        expect(game.ball.y).toBeGreaterThanOrEqual(BALL.radius);
+      }
+      return game;
+    };
+    const game = run();
+    expect(game.phase).toBe("finished");
+    expect(run()).toEqual(game);
+  });
+});
+
+describe("équité", () => {
+  it("les deux côtés sont exactement symétriques", () => {
+    const mirror = (i: PlayerInput): PlayerInput => ({ ...i, moveX: -i.moveX });
+    const left = createGame(0);
+    const right = createGame(1);
+    for (let i = 0; i < 6 * TICK_RATE; i++) {
+      const a = botInput(left, 0);
+      const b = botInput(left, 1);
+      step(left, [a, b]);
+      step(right, [mirror(b), mirror(a)]);
+      expect(right.ball.x).toBeCloseTo(-left.ball.x, 6);
+      expect(right.players[1].x).toBeCloseTo(-left.players[0].x, 6);
+      expect([...right.score].reverse()).toEqual(left.score);
+    }
+  });
+});
+
+describe("parseInput", () => {
+  it("borne le déplacement et refuse les messages invalides", () => {
+    const valid = { seq: 1, moveX: 0, moveZ: 50, jump: true, kick: false };
+    expect(parseInput(valid)?.moveZ).toBe(1);
+    expect(parseInput({ ...valid, moveX: NaN })).toBeNull();
+    expect(parseInput({ ...valid, jump: 1 })).toBeNull();
+    expect(parseInput(null)).toBeNull();
+  });
+});

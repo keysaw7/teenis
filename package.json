@@ -1,0 +1,24 @@
+{
+  "name": "jeumaza",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @jeumaza/client",
+    "dev:server": "npm run dev -w @jeumaza/server",
+    "build": "npm run build -w @jeumaza/client",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/client && tsc -p apps/server"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
