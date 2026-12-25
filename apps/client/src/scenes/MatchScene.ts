@@ -12,7 +12,7 @@ import { Hud } from "../view/Hud.ts";
 import { LandingMarker } from "../view/LandingMarker.ts";
 import { PlayerView } from "../view/PlayerView.ts";
 import type { Reaction } from "../view/PlayerView.ts";
-import { addButton, addSoundButton } from "../view/button.ts";
+import { addButton, addMenuButton, addSoundButton } from "../view/button.ts";
 import { drawCourt, drawNet } from "../view/court.ts";
 import { Effects } from "../view/Effects.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
@@ -56,10 +56,10 @@ export class MatchScene extends Phaser.Scene {
     this.ball = new BallView(this);
     this.hud = new Hud(this);
     this.controls = new Controls(this);
-    addButton(this, 100, 58, "Menu", COLORS.purple, () => {
+    addMenuButton(this, () => {
       this.online?.leave();
       this.scene.start("Menu");
-    }, { width: 170, height: 80, font: 36 });
+    });
   }
 
   override update(_time: number, deltaMs: number): void {

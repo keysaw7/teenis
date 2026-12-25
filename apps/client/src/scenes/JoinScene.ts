@@ -1,7 +1,7 @@
 import * as Phaser from "phaser";
 import { CODE_LENGTH } from "@jeumaza/shared";
 import { COLORS, textStyle } from "../theme.ts";
-import { addButton, addSoundButton } from "../view/button.ts";
+import { addButton, addMenuButton, addSoundButton } from "../view/button.ts";
 import { drawCourt } from "../view/court.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
 import { addStadium } from "../view/stadium.ts";
@@ -25,9 +25,7 @@ export class JoinScene extends Phaser.Scene {
     addStadium(this);
     drawCourt(this);
     addSoundButton(this);
-    addButton(this, 100, 58, "Menu", COLORS.purple, () => this.scene.start("Menu"), {
-      width: 170, height: 80, font: 36,
-    });
+    addMenuButton(this, () => this.scene.start("Menu"));
     this.add.text(CENTER, 62, "Tape le code de ton ami", textStyle(50)).setOrigin(0.5).setDepth(500);
     this.display = this.add.text(CENTER, 190, "", textStyle(130)).setOrigin(0.5).setDepth(500);
     this.show();

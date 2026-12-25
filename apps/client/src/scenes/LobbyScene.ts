@@ -5,7 +5,7 @@ import { OnlineSession, forgetMatch } from "../online/OnlineSession.ts";
 import { shareInvite } from "../online/share.ts";
 import { COLORS, textStyle } from "../theme.ts";
 import { PlayerView } from "../view/PlayerView.ts";
-import { addButton, addSoundButton } from "../view/button.ts";
+import { addButton, addMenuButton, addSoundButton } from "../view/button.ts";
 import { drawCourt } from "../view/court.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
 import { addStadium } from "../view/stadium.ts";
@@ -50,11 +50,11 @@ export class LobbyScene extends Phaser.Scene {
     this.title = this.add.text(CENTER, 150, "", textStyle(56)).setOrigin(0.5).setDepth(500);
     this.code = this.add.text(CENTER, 290, "", textStyle(150)).setOrigin(0.5).setDepth(500);
     this.hint = this.add.text(CENTER, 810, "", textStyle(40)).setOrigin(0.5).setDepth(500);
-    addButton(this, 100, 58, "Menu", COLORS.purple, () => {
+    addMenuButton(this, () => {
       if (this.session) this.session.leave();
       else forgetMatch();
       this.scene.start("Menu");
-    }, { width: 170, height: 80, font: 36 });
+    });
     void this.connect();
   }
 

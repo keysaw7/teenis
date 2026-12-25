@@ -1,7 +1,7 @@
 import type * as Phaser from "phaser";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { COLORS, textStyle } from "../theme.ts";
-import { WORLD_VIEW } from "./screen.ts";
+import { onScreen } from "./screen.ts";
 
 interface ButtonOptions {
   width?: number;
@@ -18,14 +18,25 @@ export function preloadButtons(scene: Phaser.Scene): void {
 
 export function addSoundButton(scene: Phaser.Scene): void {
   const audio = GameAudio.forScene(scene);
-  const x = WORLD_VIEW.width - 74;
   const icon = () => audio.isEnabled ? "son" : "muet";
-  const bg = scene.add.image(x, 68, "audio").setDisplaySize(106, 106).setDepth(510);
-  const glyph = scene.add.image(x, 68, icon()).setDisplaySize(78, 54).setDepth(511);
+  const bg = scene.add.image(0, 74, "audio").setDisplaySize(106, 106).setDepth(510);
+  const glyph = scene.add.image(0, 74, icon()).setDisplaySize(78, 54).setDepth(511);
+  onScreen(scene, ({ right }) => {
+    bg.setX(right - 90);
+    glyph.setX(right - 90);
+  });
   bg.setInteractive({ useHandCursor: true }).on("pointerup", () => {
     audio.toggle();
     glyph.setTexture(icon());
   });
+}
+
+/** Bouton du coin gauche, à l'écart de l'arrondi de l'écran. */
+export function addMenuButton(scene: Phaser.Scene, onClick: () => void): void {
+  const button = addButton(scene, 0, 66, "Menu", COLORS.purple, onClick, {
+    width: 170, height: 80, font: 36,
+  });
+  onScreen(scene, ({ left }) => button.setX(left + 135));
 }
 
 export function addButton(

@@ -1,2 +1,51 @@
-/** Taille logique de l'écran, au format d'un téléphone à l'horizontale (19,5:9). */
+import * as Phaser from "phaser";
+
+/** Zone de jeu, toujours visible en entier, au format d'un iPhone à l'horizontale (19,5:9). */
 export const WORLD_VIEW = { width: 1920, height: 886 } as const;
+
+/** Formats acceptés, du plus carré au plus allongé. Au-delà, des bandes apparaissent. */
+const MIN_RATIO = 1.3;
+const MAX_RATIO = 2.4;
+/** Sur un écran plus haut, la place en plus va surtout en bas, sous les pouces. */
+const TOP_SHARE = 0.3;
+
+/** Bords réels de l'écran dans le repère de la zone de jeu. */
+export interface ScreenEdges {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Taille à donner au jeu pour remplir un écran sans rien couper ni déformer. */
+export function gameSize(width: number, height: number): { width: number; height: number } {
+  const ratio = Phaser.Math.Clamp(width / Math.max(1, height), MIN_RATIO, MAX_RATIO);
+  return {
+    width: Math.round(Math.max(WORLD_VIEW.width, WORLD_VIEW.height * ratio)),
+    height: Math.round(Math.max(WORLD_VIEW.height, WORLD_VIEW.width / ratio)),
+  };
+}
+
+/** Garde le jeu à la taille de l'écran, y compris quand le téléphone tourne. */
+export function fillScreen(game: Phaser.Game, parent: HTMLElement): void {
+  new ResizeObserver(() => {
+    const { width, height } = gameSize(parent.clientWidth, parent.clientHeight);
+    game.scale.getParentBounds();
+    game.scale.setGameSize(width, height);
+  }).observe(parent);
+}
+
+/** Place des éléments par rapport aux bords, maintenant et à chaque changement de taille. */
+export function onScreen(scene: Phaser.Scene, place: (edges: ScreenEdges) => void): void {
+  const update = () => {
+    const { width, height } = scene.scale.gameSize;
+    const left = (WORLD_VIEW.width - width) / 2;
+    const top = (WORLD_VIEW.height - height) * TOP_SHARE;
+    place({ left, right: left + width, top, bottom: top + height });
+  };
+  update();
+  scene.scale.on(Phaser.Scale.Events.RESIZE, update);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    scene.scale.off(Phaser.Scale.Events.RESIZE, update);
+  });
+}

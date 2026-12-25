@@ -11,11 +11,10 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* Reste hors de l'encoche et de la barre d'accueil. */
+/* Tout l'écran, encoche comprise : les boutons sont placés pour l'éviter. */
 #game {
   position: fixed;
-  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  inset: 0;
 }
 
 #loading {
