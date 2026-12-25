@@ -1,6 +1,8 @@
 # Jeumaza
 
 Tennis-ballon 1v1 pour téléphone, sur un court vu en 3D inclinée.
+Jouer : https://teenis.vercel.app (chaque push sur `main` met le site à jour).
+
 Vision et règles : [docs/VISION.md](docs/VISION.md). Visuels à remplacer : [docs/ASSETS.md](docs/ASSETS.md).
 
 ## Lancer
