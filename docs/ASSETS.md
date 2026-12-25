@@ -24,6 +24,9 @@ Le cycle de frappe dure environ 260 ms. Le contact confirmé sélectionne imméd
 deuxième image. L’armé peut occuper les 35 premières millisecondes d’une tentative anticipée.
 Les ombres et la cible restent projetées sur le sol en temps réel.
 
+Le coup de tête (`*-head.webp`, `fx-head.webp` et ses sons) est décrit dans
+[ASSETS-TETE.md](ASSETS-TETE.md).
+
 ## Décor, interface et effets
 
 | Fichiers WebP | Usage |
@@ -35,7 +38,8 @@ Les ombres et la cible restent projetées sur le sol en temps réel.
 | `btn-play`, `btn-friends`, `btn-skins` | Boutons, 664 × 172. Libellés français dynamiques |
 | `score` | Panneau de score, 364 × 148 |
 | `stick`, `knob`, `jump`, `shoot`, `audio` | Joystick et fonds de boutons, 200 × 200 |
-| `saut`, `chaussure`, `son`, `muet` | Pictogrammes blancs, 108 × 74 |
+| `head` | Fond du bouton de tête, 200 × 200 |
+| `saut`, `chaussure`, `tete`, `son`, `muet` | Pictogrammes blancs, 108 × 74 |
 | `fx` | 768 × 768. Quatre images de 192 × 192 par ligne pour la frappe, le smash, le rebond et la poussière |
 
 Le court, le filet, les commandes, les boutons, le panneau et les effets ont été dessinés sur

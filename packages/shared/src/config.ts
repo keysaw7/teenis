@@ -57,13 +57,14 @@ export const KICK = {
   stretch: 0.9,
 } as const;
 
-/** Coup de tête : plus haut que le pied, mais il faut être bien placé. */
+/** Coup de tête : renvoi plus rapide, mais il faut être bien placé sous un ballon haut. */
 export const HEAD = {
-  forward: 14,
+  /** Le front part vers l'avant pendant le geste. */
+  forward: 45,
   reach: 82,
   /** Hauteurs du ballon au-dessus des pieds. */
   minHeight: 140,
-  maxHeight: 270,
+  maxHeight: 225,
   /** Cloche plus basse qu'au pied : le ballon arrive plus vite. */
   loft: 45,
   stretch: 0.5,

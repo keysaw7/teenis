@@ -111,7 +111,8 @@ export class MatchScene extends Phaser.Scene {
     switch (event.type) {
       case "kick": {
         this.players[event.side].showKickContact();
-        this.effects.kick(event.x, event.y, event.z, event.smash);
+        if (event.head) this.effects.head(event.x, event.y, event.z);
+        else this.effects.kick(event.x, event.y, event.z, event.smash);
         if (event.smash) this.cameras.main.shake(160, 0.006);
         break;
       }

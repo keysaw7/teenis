@@ -21,8 +21,8 @@ Un tennis-ballon 1v1 nerveux, compris en deux secondes et jouable avec un ami vi
 - Le stick vise : vers le filet = long, vers l'arrière = court, haut/bas = sur les côtés.
 - Un ballon frappé loin du corps en largeur dévie : viser la ligne en bout de course peut sortir.
 - Sauter puis frapper un ballon haut fait un smash. Il faut pour ça monter vers le filet.
-- La tête a son bouton. Elle prend un ballon plus haut que le pied, dans une zone plus étroite, et
-  renvoie plus vite et plus tendu.
+- La tête a son bouton. Elle prend un ballon à hauteur de tête, dans une zone plus étroite que le
+  pied, et renvoie plus vite et plus tendu.
 
 ## Étapes
 

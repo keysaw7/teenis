@@ -6,7 +6,9 @@ export class Effects {
   private readonly dustDelay = [0, 0] as [number, number];
 
   static preload(scene: Phaser.Scene): void {
-    scene.load.spritesheet("fx", "sprites/fx.webp", { frameWidth: 192, frameHeight: 192 });
+    for (const key of ["fx", "fx-head"]) {
+      scene.load.spritesheet(key, `sprites/${key}.webp`, { frameWidth: 192, frameHeight: 192 });
+    }
   }
 
   constructor(private readonly scene: Phaser.Scene) {}
@@ -14,6 +16,11 @@ export class Effects {
   kick(x: number, y: number, z: number, smash: boolean): void {
     const p = project(x, y, z);
     this.flash(smash ? 1 : 0, p.x, p.y, p.scale * (smash ? 1.15 : 0.74), depthOf(z) + 0.25, 175);
+  }
+
+  head(x: number, y: number, z: number): void {
+    const p = project(x, y, z);
+    this.flash(0, p.x, p.y, p.scale * 0.74, depthOf(z) + 0.25, 175, "fx-head");
   }
 
   bounce(x: number, z: number): void {
@@ -33,9 +40,11 @@ export class Effects {
     }
   }
 
-  private flash(row: number, x: number, y: number, scale: number, depth: number, duration: number): void {
+  private flash(
+    row: number, x: number, y: number, scale: number, depth: number, duration: number, sheet = "fx",
+  ): void {
     const start = row * 4;
-    const sprite = this.scene.add.image(x, y, "fx", start).setScale(scale).setDepth(depth);
+    const sprite = this.scene.add.image(x, y, sheet, start).setScale(scale).setDepth(depth);
     this.scene.tweens.addCounter({
       from: 0,
       to: 4,

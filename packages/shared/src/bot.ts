@@ -92,7 +92,7 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     return point && Math.abs(point.x - me.x) < 170 && Math.abs(point.z - me.z) < 170 ? point : null;
   };
   // Parfois de la tête, sinon en smash.
-  const headSpot = noise(state, side, 7) < BOT.headChance ? nearby(200) : null;
+  const headSpot = noise(state, side, 7) < BOT.headChance ? nearby(190) : null;
   const smashSpot = headSpot ? null : nearby(220);
   const target = headSpot ?? smashSpot ?? meetingPoint(state);
   // Le ballon va sortir : on le laisse filer.

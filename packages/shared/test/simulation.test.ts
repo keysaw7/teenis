@@ -136,8 +136,8 @@ describe("coup de tête", () => {
   };
 
   it("prend un ballon trop haut pour le pied, mais pas un ballon bas", () => {
-    expect(shoot({ y: 245 }, { kick: true }).kick).toBeUndefined();
-    expect(shoot({ y: 245 }, { head: true }).kick).toMatchObject({ head: true, smash: false });
+    expect(shoot({ y: 223 }, { kick: true }).kick).toBeUndefined();
+    expect(shoot({ y: 223 }, { head: true }).kick).toMatchObject({ head: true, smash: false });
     expect(shoot({ y: 80 }, { head: true }).kick).toBeUndefined();
   });
 

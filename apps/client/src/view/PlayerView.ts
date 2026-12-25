@@ -6,7 +6,7 @@ import { depthOf, project } from "./projection.ts";
 
 export type Reaction = "win" | "lose" | null;
 const TEAMS = ["orange", "bleu"] as const;
-const SHEETS = ["idle", "run", "kick", "smash", "win", "moods"] as const;
+const SHEETS = ["idle", "run", "kick", "smash", "head", "win", "moods"] as const;
 type Sheet = (typeof SHEETS)[number];
 const FRAME = { frameWidth: 640, frameHeight: 640 };
 const FOOT = { x: 280, y: 625 };
@@ -68,19 +68,10 @@ export class PlayerView {
       this.reactionStart = this.time;
     }
 
-    let lean = 0;
     let pose: Sheet = "idle";
     let frame = Math.floor(this.time * 5) % 4;
-    if (isKicking && player.isHeading) {
-      // Provisoire, en attendant la planche du coup de tête : le corps bascule vers le ballon.
-      const elapsed = this.contactTime === null ? sinceKick - 0.035 : this.time - this.contactTime;
-      lean = elapsed < 0 ? -0.14 : 0.36 * Math.max(0, 1 - elapsed / 0.24);
-      if (isAirborne) {
-        pose = "moods";
-        frame = 0;
-      }
-    } else if (isKicking) {
-      pose = isAirborne ? "smash" : "kick";
+    if (isKicking) {
+      pose = player.isHeading ? "head" : isAirborne ? "smash" : "kick";
       // Sur contact, on saute immédiatement l'armé, y compris pour un tir anticipé.
       const elapsed = this.contactTime === null ? sinceKick - 0.035 : this.time - this.contactTime;
       if (elapsed < 0) frame = 0;
@@ -113,7 +104,6 @@ export class PlayerView {
       .setTexture(`${TEAMS[this.side]}-${pose}`, frame)
       .setPosition(feet.x, feet.y - bounce)
       .setScale(scale * facing, scale)
-      .setRotation(lean * facing)
       .setDepth(depthOf(z));
     this.shadow
       .setPosition(ground.x, ground.y)
