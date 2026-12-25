@@ -2,10 +2,11 @@ import { randomInt } from "node:crypto";
 import { Room } from "@colyseus/core";
 import type { Client } from "@colyseus/core";
 import {
-  CODE_LENGTH, DUEL_ROOM, MSG, SNAPSHOT_EVERY, TICK_RATE, createGame, otherSide, parseInputs, step,
+  CODE_LENGTH, DEFAULT_SKIN, DUEL_ROOM, MSG, SNAPSHOT_EVERY, TICK_RATE, createGame, otherSide,
+  parseInputs, parseSkin, step,
 } from "@jeumaza/shared";
 import type {
-  GameState, RoomPhase, Side, SnapshotMessage, StatusMessage, TimedEvent, WelcomeMessage,
+  GameState, RoomPhase, Side, SkinNames, SnapshotMessage, StatusMessage, TimedEvent, WelcomeMessage,
 } from "@jeumaza/shared";
 import { InputQueue } from "./InputQueue.ts";
 
@@ -40,6 +41,7 @@ export class DuelRoom extends Room {
   private gameNumber = 0;
   private countdownTicks = 0;
   private rematch: [boolean, boolean] = [false, false];
+  private readonly skins: SkinNames = [DEFAULT_SKIN, DEFAULT_SKIN];
   private readonly sides = new Map<string, Side>();
   private readonly online: [boolean, boolean] = [false, false];
   private readonly queues = [new InputQueue(), new InputQueue()] as const;
@@ -48,9 +50,11 @@ export class DuelRoom extends Room {
   override async onCreate(): Promise<void> {
     this.roomId = newCode();
     // Un message envoyé dès la connexion pourrait arriver avant que le joueur écoute.
-    this.onMessage(MSG.ready, (client: Client) => {
+    this.onMessage(MSG.ready, (client: Client, raw: unknown) => {
       const side = this.sides.get(client.sessionId);
-      if (side !== undefined) this.enter(client, side);
+      if (side === undefined) return;
+      this.skins[side] = parseSkin(raw, side);
+      this.enter(client, side);
     });
     this.onMessage(MSG.inputs, (client: Client, raw: unknown) => {
       const side = this.sides.get(client.sessionId);
@@ -154,6 +158,7 @@ export class DuelRoom extends Room {
       game: this.gameNumber,
       countdown: Math.ceil(this.countdownTicks / TICK_RATE),
       rematch: this.rematch,
+      skins: this.skins,
     } satisfies StatusMessage);
   }
 

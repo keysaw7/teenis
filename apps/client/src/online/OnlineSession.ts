@@ -1,6 +1,7 @@
 import type { Room } from "@colyseus/sdk";
 import { DEFAULT_SERVER_PORT, DUEL_ROOM, MSG } from "@jeumaza/shared";
-import type { Side, SnapshotMessage, StatusMessage, WelcomeMessage } from "@jeumaza/shared";
+import type { ReadyMessage, Side, SnapshotMessage, StatusMessage, WelcomeMessage } from "@jeumaza/shared";
+import { equippedSkin } from "../view/skins.ts";
 import { OnlineMatch } from "./OnlineMatch.ts";
 
 const SAVED = "jeumaza.match";
@@ -67,7 +68,8 @@ export class OnlineSession {
       this.match.receive(snapshot);
       this.syncMatch();
     });
-    room.onReconnect(() => room.send(MSG.ready));
+    const ready: ReadyMessage = { skins: [equippedSkin(0), equippedSkin(1)] };
+    room.onReconnect(() => room.send(MSG.ready, ready));
     room.onDrop(() => {
       this.connection = "lost";
       this.syncMatch();
@@ -76,7 +78,7 @@ export class OnlineSession {
       this.connection = "closed";
       this.syncMatch();
     });
-    room.send(MSG.ready);
+    room.send(MSG.ready, ready);
   }
 
   /** À taper dans le jeu pour rejoindre ce match. */

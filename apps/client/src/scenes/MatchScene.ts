@@ -52,7 +52,8 @@ export class MatchScene extends Phaser.Scene {
     drawCourt(this);
     this.net = drawNet(this);
     this.marker = new LandingMarker(this);
-    this.players = [new PlayerView(this, 0), new PlayerView(this, 1)];
+    const skins = this.online?.status?.skins;
+    this.players = [new PlayerView(this, 0, skins?.[0]), new PlayerView(this, 1, skins?.[1])];
     this.ball = new BallView(this);
     this.hud = new Hud(this);
     this.controls = new Controls(this);

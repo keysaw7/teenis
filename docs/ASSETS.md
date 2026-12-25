@@ -27,6 +27,10 @@ Les ombres et la cible restent projetées sur le sol en temps réel.
 Le coup de tête (`*-head.webp`, `fx-head.webp` et ses sons) est décrit dans
 [ASSETS-TETE.md](ASSETS-TETE.md).
 
+Les tenues sont dans `sprites/skins/` : `<équipe>-<tenue>.webp`, 1440 × 1440, cases de 240 × 240,
+six par ligne, poses dans l'ordre de `SKIN_POSE_START` (`view/skins.ts`). `<équipe>-apercus.webp`
+contient les vignettes du vestiaire, dans l'ordre de `SKINS`.
+
 ## Décor, interface et effets
 
 | Fichiers WebP | Usage |

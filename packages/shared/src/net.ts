@@ -30,6 +30,15 @@ export interface InputMessage extends PlayerInput {
   seq: number;
 }
 
+/** Tenue de chaque côté. Le serveur transmet les noms sans connaître le catalogue. */
+export type SkinNames = [string, string];
+export const DEFAULT_SKIN = "classic";
+
+/** Envoyé avec `ready` : les tenues choisies par ce joueur pour chaque côté. */
+export interface ReadyMessage {
+  skins: SkinNames;
+}
+
 export interface WelcomeMessage {
   side: Side;
 }
@@ -44,6 +53,7 @@ export interface StatusMessage {
   /** Secondes avant le début ou la reprise. */
   countdown: number;
   rematch: [boolean, boolean];
+  skins: SkinNames;
 }
 
 export interface TimedEvent {
@@ -71,6 +81,13 @@ export function parseInput(raw: unknown): InputMessage | null {
   if (typeof jump !== "boolean" || typeof kick !== "boolean") return null;
   const move = clampMove(moveX, moveZ);
   return { seq, moveX: move.x, moveZ: move.z, jump, kick, head: head === true };
+}
+
+/** La tenue demandée pour ce côté, ou la tenue classique si le message n'en contient pas. */
+export function parseSkin(raw: unknown, side: Side): string {
+  const skins = (raw as Partial<ReadyMessage> | null | undefined)?.skins;
+  const skin: unknown = Array.isArray(skins) ? skins[side] : null;
+  return typeof skin === "string" && /^[a-z]{1,20}$/.test(skin) ? skin : DEFAULT_SKIN;
 }
 
 /** Les commandes valides d'un message, dans l'ordre reçu. */

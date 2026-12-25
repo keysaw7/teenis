@@ -29,4 +29,4 @@ Un tennis-ballon 1v1 nerveux, compris en deux secondes et jouable avec un ami vi
 1. **Prototype contre le bot** : fait.
 2. **Sensations** : réglages sur de vrais téléphones, sons, assets définitifs (voir ASSETS.md).
 3. **1v1 en ligne** : inviter par lien, `OnlineMatch` côté client, prédiction, reconnexion, hébergement.
-4. **Contenu** : skins, installation en PWA.
+4. **Contenu** : skins (faits, chaque joueur choisit sa tenue et son ami la voit), installation en PWA.

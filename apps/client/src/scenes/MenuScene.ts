@@ -10,6 +10,7 @@ import { PlayerView } from "../view/PlayerView.ts";
 import { addButton, addSoundButton, preloadButtons } from "../view/button.ts";
 import { drawCourt } from "../view/court.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
+import { preloadEquippedSkins } from "../view/skins.ts";
 import { addStadium, preloadStadium } from "../view/stadium.ts";
 import type { LobbyData } from "./LobbyScene.ts";
 import type { MatchData } from "./MatchScene.ts";
@@ -23,6 +24,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   preload(): void {
+    preloadEquippedSkins(this);
+    if (this.textures.exists("stade")) return;
     const bar = document.querySelector<HTMLProgressElement>("#loading progress");
     this.load.on("progress", (value: number) => {
       if (bar) bar.value = value;
@@ -58,7 +61,7 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start("Lobby", { matchId: null } satisfies LobbyData), { width: 330, font: 50 });
     addButton(this, center + 171, 295, "REJOINDRE", COLORS.blue, () =>
       this.scene.start("Join"), { width: 330, font: 50 });
-    addButton(this, center, 478, "SKINS", COLORS.purple, () => {}, { badge: "Bientôt" });
+    addButton(this, center, 478, "SKINS", COLORS.purple, () => this.scene.start("Skins"));
   }
 
   override update(_time: number, deltaMs: number): void {

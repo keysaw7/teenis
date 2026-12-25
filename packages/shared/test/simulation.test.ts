@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BALL, COURT, NO_INPUT, PLAYER, RULES, TICK_RATE, botInput, createGame, isInCourt, parseInput, step,
+  BALL, COURT, NO_INPUT, PLAYER, RULES, TICK_RATE, botInput, createGame, isInCourt, parseInput, parseSkin, step,
 } from "../src/index.ts";
 import type { GameEvent, GameState, PlayerInput } from "../src/index.ts";
 
@@ -209,5 +209,14 @@ describe("parseInput", () => {
     expect(parseInput(null)).toBeNull();
     // Un téléphone resté sur une ancienne version n'envoie pas `head`.
     expect(parseInput(valid)?.head).toBe(false);
+  });
+});
+
+describe("parseSkin", () => {
+  it("prend la tenue du bon côté et ignore les messages invalides", () => {
+    expect(parseSkin({ skins: ["volt", "retro"] }, 1)).toBe("retro");
+    for (const raw of [undefined, null, "volt", { skins: "volt" }, { skins: [1, 2] }, { skins: ["../x", ""] }]) {
+      expect(parseSkin(raw, 0)).toBe("classic");
+    }
   });
 });

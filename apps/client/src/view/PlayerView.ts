@@ -3,17 +3,19 @@ import { KICK, attackDir } from "@jeumaza/shared";
 import type { PlayerState, Side } from "@jeumaza/shared";
 import { COLORS } from "../theme.ts";
 import { depthOf, project } from "./projection.ts";
+import {
+  equippedSkin, loadSkin, SKIN_FRAME_SIZE, SKIN_POSE_START, skinTexture, TEAMS,
+} from "./skins.ts";
 
 export type Reaction = "win" | "lose" | null;
-const TEAMS = ["orange", "bleu"] as const;
-const SHEETS = ["idle", "run", "kick", "smash", "head", "win", "moods"] as const;
-type Sheet = (typeof SHEETS)[number];
+type Sheet = keyof typeof SKIN_POSE_START;
 const FRAME = { frameWidth: 640, frameHeight: 640 };
 const FOOT = { x: 280, y: 625 };
 
 export class PlayerView {
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Ellipse;
+  private readonly skinKey: string | null;
   private stride = 0;
   private time = 0;
   private reaction: Reaction = null;
@@ -23,14 +25,22 @@ export class PlayerView {
 
   static preload(scene: Phaser.Scene): void {
     for (const team of TEAMS) {
-      for (const pose of SHEETS) {
+      for (const pose of Object.keys(SKIN_POSE_START)) {
         const key = `${team}-${pose}`;
         scene.load.spritesheet(key, `sprites/${key}.webp`, FRAME);
       }
     }
   }
 
-  constructor(scene: Phaser.Scene, private readonly side: Side) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly side: Side,
+    skin: string = equippedSkin(side),
+  ) {
+    this.skinKey = skinTexture(side, skin);
+    // La tenue d'un adversaire se charge pendant le décompte, sans retarder le match.
+    loadSkin(scene, side, skin);
+    scene.load.start();
     this.shadow = scene.add.ellipse(0, 0, 100, 28, COLORS.ink, 0.32).setDepth(4);
     this.sprite = scene.add.image(0, 0, `${TEAMS[side]}-idle`, 0)
       .setOrigin(FOOT.x / FRAME.frameWidth, FOOT.y / FRAME.frameHeight);
@@ -99,9 +109,12 @@ export class PlayerView {
     const ground = project(x, 0, z);
     const feet = project(x, y, z);
     const bounce = reaction === "win" && !isRunning ? Math.abs(Math.sin(this.time * 9)) * 16 : 0;
-    const scale = feet.scale * zoom / 3;
+    const skin = this.skinKey && this.scene.textures.exists(this.skinKey) ? this.skinKey : null;
+    const spriteRatio = skin ? FRAME.frameWidth / SKIN_FRAME_SIZE : 1;
+    const scale = feet.scale * zoom * spriteRatio / 3;
+    const key = skin ?? `${TEAMS[this.side]}-${pose}`;
     this.sprite
-      .setTexture(`${TEAMS[this.side]}-${pose}`, frame)
+      .setTexture(key, skin ? SKIN_POSE_START[pose] + frame : frame)
       .setPosition(feet.x, feet.y - bounce)
       .setScale(scale * facing, scale)
       .setDepth(depthOf(z));

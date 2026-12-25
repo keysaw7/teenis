@@ -13,14 +13,14 @@ beforeAll(() => server.listen(PORT));
 afterAll(() => server.gracefullyShutdown(false));
 
 /** Retient les derniers messages reçus par un joueur. */
-function watch(room: Room) {
+function watch(room: Room, ready?: unknown) {
   const seen: { side?: Side; status?: StatusMessage; snapshot?: SnapshotMessage } = {};
   room.reconnection.minUptime = 0;
   room.onMessage(MSG.welcome, ({ side }) => (seen.side = side));
   room.onMessage(MSG.status, (status) => (seen.status = status));
   room.onMessage(MSG.snapshot, (snapshot) => (seen.snapshot = snapshot));
-  room.onReconnect(() => room.send(MSG.ready));
-  room.send(MSG.ready);
+  room.onReconnect(() => room.send(MSG.ready, ready));
+  room.send(MSG.ready, ready);
   return seen;
 }
 const until = (read: () => unknown, value: unknown, timeout = 6000) =>
@@ -29,11 +29,13 @@ const until = (read: () => unknown, value: unknown, timeout = 6000) =>
 it("un match par invitation, avec coupure, retour puis départ", async () => {
   const host = await new Client(URL).create(DUEL_ROOM);
   expect(host.roomId).toMatch(/^\d{4}$/);
-  const a = watch(host);
+  const a = watch(host, { skins: ["volt", "retro"] });
   await until(() => a.status?.phase, "waiting");
   const guest = await new Client(URL).joinById(host.roomId);
-  const b = watch(guest);
+  const b = watch(guest, { skins: ["volt", "eclipse"] });
   await until(() => b.status?.phase, "countdown");
+  await until(() => a.status?.phase, "countdown");
+  expect([a.status?.skins, b.status?.skins]).toEqual([["volt", "eclipse"], ["volt", "eclipse"]]);
   expect([a.side, b.side]).toEqual([0, 1]);
   await expect(new Client(URL).joinById(host.roomId)).rejects.toMatchObject({ code: 522 });
 
