@@ -1,42 +1,77 @@
 import { Client } from "@colyseus/sdk";
+import type { Room } from "@colyseus/sdk";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { DUEL_ROOM, MSG, PLAYER } from "@jeumaza/shared";
-import type { SnapshotMessage, WelcomeMessage } from "@jeumaza/shared";
+import type { Side, SnapshotMessage, StatusMessage } from "@jeumaza/shared";
 import { createServer } from "../src/server.ts";
 
 const PORT = 25670;
+const URL = `http://localhost:${PORT}`;
 const server = createServer();
 
 beforeAll(() => server.listen(PORT));
 afterAll(() => server.gracefullyShutdown(false));
 
-it("deux joueurs se rejoignent par code et le serveur fait tourner le match", async () => {
-  const url = `http://localhost:${PORT}`;
-  const host = await new Client(url).create(DUEL_ROOM);
-  const hostWelcome = new Promise<WelcomeMessage>((ok) => host.onMessage(MSG.welcome, ok));
-  let last: SnapshotMessage | undefined;
-  host.onMessage(MSG.snapshot, (message: SnapshotMessage) => (last = message));
-  const opponentLeft = new Promise<void>((ok) => host.onMessage(MSG.opponentLeft, () => ok()));
+/** Retient les derniers messages reçus par un joueur. */
+function watch(room: Room) {
+  const seen: { side?: Side; status?: StatusMessage; snapshot?: SnapshotMessage } = {};
+  room.reconnection.minUptime = 0;
+  room.onMessage(MSG.welcome, ({ side }) => (seen.side = side));
+  room.onMessage(MSG.status, (status) => (seen.status = status));
+  room.onMessage(MSG.snapshot, (snapshot) => (seen.snapshot = snapshot));
+  room.onReconnect(() => room.send(MSG.ready));
+  room.send(MSG.ready);
+  return seen;
+}
+const until = (read: () => unknown, value: unknown, timeout = 6000) =>
+  expect.poll(read, { timeout, interval: 20 }).toBe(value);
 
-  const guest = await new Client(url).joinById(host.roomId);
-  guest.onMessage(MSG.snapshot, () => {});
-  guest.onMessage(MSG.opponentLeft, () => {});
-  const guestWelcome = new Promise<WelcomeMessage>((ok) => guest.onMessage(MSG.welcome, ok));
-  expect((await hostWelcome).side).toBe(0);
-  expect((await guestWelcome).side).toBe(1);
+it("un match par invitation, avec coupure, retour puis départ", async () => {
+  const host = await new Client(URL).create(DUEL_ROOM);
+  const a = watch(host);
+  await until(() => a.status?.phase, "waiting");
+  const guest = await new Client(URL).joinById(host.roomId);
+  const b = watch(guest);
+  await until(() => b.status?.phase, "countdown");
+  expect([a.side, b.side]).toEqual([0, 1]);
+  await expect(new Client(URL).joinById(host.roomId)).rejects.toMatchObject({ code: 522 });
 
-  await expect(new Client(url).joinById(host.roomId)).rejects.toThrow();
+  await until(() => a.status?.phase, "playing");
+  const run = Array.from({ length: 10 }, (_, i) => (
+    { seq: i + 1, moveX: -1, moveZ: 0, jump: false, kick: false }));
+  guest.send(MSG.inputs, "triche");
+  guest.send(MSG.inputs, run.slice(0, 5));
+  await until(() => a.snapshot?.acks[1], 5);
+  expect(a.snapshot!.state.players[1].x).toBeLessThan(PLAYER.spawnX);
+  expect(a.snapshot!.state.players[1].x).toBeGreaterThan(0);
 
-  guest.send(MSG.input, { seq: 1, moveX: "triche", moveZ: 0, jump: false, kick: false });
-  guest.send(MSG.input, { seq: 2, moveX: -1, moveZ: 0, jump: false, kick: false });
-  const start = PLAYER.spawnX;
-  await expect
-    .poll(() => last?.state.players[1].x ?? start, { timeout: 4000 })
-    .toBeLessThan(start - 50);
-  expect(last?.acks).toEqual([0, 2]);
-  expect(last?.state.players[1].x).toBeGreaterThan(0);
+  // Coupure : le match s'arrête, puis reprend après un décompte.
+  void guest.leave(false);
+  await until(() => a.status?.phase, "paused");
+  const frozen = a.snapshot!.state.tick;
+  await until(() => a.status?.phase, "countdown");
+  expect(a.snapshot!.state.tick - frozen).toBeLessThan(5);
+  await until(() => b.status?.phase, "playing");
 
   await guest.leave();
-  await opponentLeft;
+  await until(() => a.status?.phase, "left");
   await host.leave();
+}, 25_000);
+
+it("l'hôte peut quitter l'appli pour envoyer le lien, puis reprendre sa place", async () => {
+  const host = await new Client(URL).create(DUEL_ROOM);
+  watch(host);
+  const token = host.reconnectionToken;
+  host.reconnection.enabled = false;
+  void host.leave(false);
+
+  const guest = await new Client(URL).joinById(host.roomId);
+  const b = watch(guest);
+  await until(() => b.status?.phase, "waiting");
+  const back = await new Client(URL).reconnect(token);
+  const a = watch(back);
+  await until(() => a.status?.phase, "countdown");
+  expect([a.side, b.side]).toEqual([0, 1]);
+  await back.leave();
+  await guest.leave();
 }, 15_000);

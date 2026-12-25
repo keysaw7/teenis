@@ -12,6 +12,10 @@ export class LandingMarker {
     this.ring = scene.add.ellipse(0, 0, 74, 38).setDepth(4).setVisible(false);
   }
 
+  hide(): void {
+    this.ring.setVisible(false);
+  }
+
   update(state: GameState): void {
     const { ball } = state;
     const time = timeToHeight(ball, BALL.radius, ballGravity(state.rally));

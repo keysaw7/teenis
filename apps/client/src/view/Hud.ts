@@ -15,6 +15,7 @@ export class Hud {
   private readonly info: Phaser.GameObjects.Text;
   private readonly banner: Phaser.GameObjects.Text;
   private readonly detail: Phaser.GameObjects.Text;
+  private readonly message: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene) {
     scene.add.image(CENTER, 78, "score").setDepth(400);
@@ -25,6 +26,12 @@ export class Hud {
     this.info = text(CENTER, 121, 29);
     this.banner = text(CENTER, 287, 107);
     this.detail = text(CENTER, 432, 52);
+    this.message = text(CENTER, 810, 48);
+  }
+
+  /** Message sur la connexion ou l'adversaire, vide le reste du temps. */
+  notice(message: string): void {
+    this.message.setText(message);
   }
 
   update(state: GameState): void {

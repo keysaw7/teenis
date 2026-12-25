@@ -1,63 +1,152 @@
 import { Room } from "@colyseus/core";
 import type { Client } from "@colyseus/core";
 import {
-  DUEL_ROOM, MSG, NO_INPUT, SNAPSHOT_EVERY, TICK_RATE, createGame, parseInput, step,
+  DUEL_ROOM, MSG, SNAPSHOT_EVERY, TICK_RATE, createGame, otherSide, parseInputs, step,
 } from "@jeumaza/shared";
-import type { GameEvent, GameState, InputMessage, Side, SnapshotMessage, WelcomeMessage } from "@jeumaza/shared";
+import type {
+  GameState, RoomPhase, Side, SnapshotMessage, StatusMessage, TimedEvent, WelcomeMessage,
+} from "@jeumaza/shared";
+import { InputQueue } from "./InputQueue.ts";
 
-const idleInput = (): InputMessage => ({ ...NO_INPUT, seq: 0 });
+const COUNTDOWN = 3;
+/** Secondes laissées pour revenir : longues avant le match, le temps d'envoyer l'invitation. */
+const RETURN_BEFORE_MATCH = 15 * 60;
+const RETURN_DURING_MATCH = 60;
 
 /** Un match 1v1. Le serveur calcule tout ; les clients n'envoient que leurs commandes. */
 export class DuelRoom extends Room {
   static readonly roomName = DUEL_ROOM;
 
   override maxClients = 2;
-  // Au-delà, le client est déconnecté. Il envoie au plus une commande par tick.
-  override maxMessagesPerSecond = TICK_RATE * 2;
+  // Au-delà, le client est déconnecté. La marge couvre un réseau qui se débloque d'un coup.
+  override maxMessagesPerSecond = TICK_RATE * 4;
 
+  private phase: RoomPhase = "waiting";
   private game: GameState = createGame();
+  private gameNumber = 0;
+  private countdownTicks = 0;
+  private rematch: [boolean, boolean] = [false, false];
   private readonly sides = new Map<string, Side>();
-  private latestInputs: [InputMessage, InputMessage] = [idleInput(), idleInput()];
-  private pendingEvents: GameEvent[] = [];
+  private readonly online: [boolean, boolean] = [false, false];
+  private readonly queues = [new InputQueue(), new InputQueue()] as const;
+  private events: TimedEvent[] = [];
 
   override async onCreate(): Promise<void> {
-    this.onMessage(MSG.input, (client: Client, raw: unknown) => {
+    // Un message envoyé dès la connexion pourrait arriver avant que le joueur écoute.
+    this.onMessage(MSG.ready, (client: Client) => {
       const side = this.sides.get(client.sessionId);
-      const input = parseInput(raw);
-      if (side === undefined || !input || input.seq <= this.latestInputs[side].seq) return;
-      this.latestInputs[side] = input;
+      if (side !== undefined) this.enter(client, side);
+    });
+    this.onMessage(MSG.inputs, (client: Client, raw: unknown) => {
+      const side = this.sides.get(client.sessionId);
+      if (side !== undefined && this.phase === "playing") this.queues[side].push(parseInputs(raw));
+    });
+    this.onMessage(MSG.rematch, (client: Client) => {
+      const side = this.sides.get(client.sessionId);
+      if (side === undefined || this.phase !== "finished") return;
+      this.rematch[side] = true;
+      if (this.rematch[0] && this.rematch[1]) this.startGame(otherSide(this.game.firstServer));
+      else this.sendStatus();
     });
     this.setFixedTimestep(() => this.tick(), TICK_RATE);
-    // On ne rejoint qu'avec le code : le salon n'apparaît pas dans le matchmaking public.
+    // On ne rejoint qu'avec le lien : le salon n'apparaît pas dans le matchmaking public.
     await this.setPrivate(true);
   }
 
   override onJoin(client: Client): void {
     const side: Side = [...this.sides.values()].includes(0) ? 1 : 0;
     this.sides.set(client.sessionId, side);
+  }
+
+  override onDrop(client: Client): void {
+    const side = this.sides.get(client.sessionId);
+    if (side === undefined) return;
+    this.online[side] = false;
+    if (this.phase === "playing" || this.phase === "countdown") this.phase = "paused";
+    this.sendStatus();
+    const delay = this.phase === "waiting" ? RETURN_BEFORE_MATCH : RETURN_DURING_MATCH;
+    // S'il ne revient pas à temps, Colyseus appelle onLeave.
+    this.allowReconnection(client, delay).catch(() => {});
+  }
+
+  override async onLeave(client: Client): Promise<void> {
+    const side = this.sides.get(client.sessionId);
+    if (side === undefined) return;
+    this.online[side] = false;
+    this.phase = "left";
+    this.sendStatus();
+    await this.lock();
+  }
+
+  private enter(client: Client, side: Side): void {
+    this.online[side] = true;
     client.send(MSG.welcome, { side } satisfies WelcomeMessage);
-    if (this.sides.size === 2) {
-      this.game = createGame();
-      this.pendingEvents = [];
-      this.latestInputs = [idleInput(), idleInput()];
+    const isFull = this.online[0] && this.online[1];
+    if (isFull && this.phase === "waiting") {
+      this.startGame(0);
+    } else if (isFull && this.phase === "paused") {
+      this.startCountdown();
+    } else {
+      this.sendStatus();
+      if (this.gameNumber > 0) this.sendSnapshot();
     }
   }
 
-  override onLeave(client: Client): void {
-    this.sides.delete(client.sessionId);
-    this.broadcast(MSG.opponentLeft);
+  private startGame(firstServer: Side): void {
+    this.game = createGame(firstServer);
+    this.gameNumber++;
+    this.rematch = [false, false];
+    this.events = [];
+    this.startCountdown();
+  }
+
+  private startCountdown(): void {
+    this.phase = "countdown";
+    this.countdownTicks = COUNTDOWN * TICK_RATE;
+    for (const queue of this.queues) queue.clear();
+    this.sendStatus();
+    this.sendSnapshot();
   }
 
   private tick(): void {
-    if (this.sides.size < 2) return;
-    this.pendingEvents.push(...step(this.game, this.latestInputs));
-    if (this.game.tick % SNAPSHOT_EVERY !== 0) return;
-    const snapshot: SnapshotMessage = {
+    if (this.phase === "countdown") {
+      this.countdownTicks--;
+      if (this.countdownTicks === 0) {
+        this.phase = "playing";
+      }
+      if (this.countdownTicks % TICK_RATE === 0) this.sendStatus();
+      return;
+    }
+    if (this.phase !== "playing") return;
+
+    const events = step(this.game, [this.queues[0].next(), this.queues[1].next()]);
+    this.events.push(...events.map((event) => ({ tick: this.game.tick, event })));
+    const isOver = this.game.phase === "finished";
+    if (isOver || this.game.tick % SNAPSHOT_EVERY === 0) this.sendSnapshot();
+    if (isOver) {
+      this.phase = "finished";
+      this.sendStatus();
+    }
+  }
+
+  private sendStatus(): void {
+    this.broadcast(MSG.status, {
+      phase: this.phase,
+      game: this.gameNumber,
+      countdown: Math.ceil(this.countdownTicks / TICK_RATE),
+      rematch: this.rematch,
+    } satisfies StatusMessage);
+  }
+
+  private sendSnapshot(): void {
+    const [a, b] = this.queues;
+    this.broadcast(MSG.snapshot, {
       state: this.game,
-      events: this.pendingEvents,
-      acks: [this.latestInputs[0].seq, this.latestInputs[1].seq],
-    };
-    this.broadcast(MSG.snapshot, snapshot);
-    this.pendingEvents = [];
+      events: this.events,
+      acks: [a.ack, b.ack],
+      inputs: [a.last, b.last],
+      buffered: [a.size, b.size],
+    } satisfies SnapshotMessage);
+    this.events = [];
   }
 }

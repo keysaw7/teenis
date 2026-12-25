@@ -13,6 +13,7 @@
     "dev": "npm run dev -w @jeumaza/client",
     "dev:server": "npm run dev -w @jeumaza/server",
     "build": "npm run build -w @jeumaza/client",
+    "deploy:server": "infra/deploy.sh",
     "test": "vitest run",
     "typecheck": "tsc -p packages/shared && tsc -p apps/client && tsc -p apps/server"
   },

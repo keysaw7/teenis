@@ -5,7 +5,8 @@ import { GameAudio } from "../audio/GameAudio.ts";
 import { Controls } from "../input/Controls.ts";
 import { LocalMatch } from "../match.ts";
 import type { Match } from "../match.ts";
-import { COLORS } from "../theme.ts";
+import type { OnlineSession } from "../online/OnlineSession.ts";
+import { COLORS, TEAM_NAMES } from "../theme.ts";
 import { BallView } from "../view/BallView.ts";
 import { Hud } from "../view/Hud.ts";
 import { LandingMarker } from "../view/LandingMarker.ts";
@@ -18,7 +19,9 @@ import { WORLD_VIEW } from "../view/screen.ts";
 import { addStadium } from "../view/stadium.ts";
 
 export class MatchScene extends Phaser.Scene {
+  private online: OnlineSession | null = null;
   private match!: Match;
+  private isOver = false;
   private controls!: Controls;
   private players!: [PlayerView, PlayerView];
   private ball!: BallView;
@@ -34,11 +37,16 @@ export class MatchScene extends Phaser.Scene {
     super("Match");
   }
 
+  init({ online }: MatchData): void {
+    this.online = online;
+  }
+
   create(): void {
     this.audio = GameAudio.forScene(this);
     this.audio.enter("match");
     this.effects = new Effects(this);
-    this.match = new LocalMatch();
+    this.match = this.online?.match ?? new LocalMatch();
+    this.isOver = false;
     addSoundButton(this);
     addStadium(this);
     drawCourt(this);
@@ -48,24 +56,33 @@ export class MatchScene extends Phaser.Scene {
     this.ball = new BallView(this);
     this.hud = new Hud(this);
     this.controls = new Controls(this);
-    addButton(this, 100, 58, "Menu", COLORS.purple, () => this.scene.start("Menu"), {
-      width: 170,
-      height: 80,
-      font: 36,
-    });
+    addButton(this, 100, 58, "Menu", COLORS.purple, () => {
+      this.online?.leave();
+      this.scene.start("Menu");
+    }, { width: 170, height: 80, font: 36 });
   }
 
   override update(_time: number, deltaMs: number): void {
     const delta = deltaMs / 1000;
+    if (this.online) {
+      const { match } = this.online;
+      if (match && match !== this.match) {
+        // Revanche acceptée : le serveur a lancé un nouveau match.
+        this.scene.restart({ online: this.online } satisfies MatchData);
+        return;
+      }
+      this.hud.notice(noticeOf(this.online));
+    }
     for (const event of this.match.update(delta, this.controls.read())) this.onEvent(event);
 
-    const { previous, current, alpha } = this.match;
-    if (current.phase === "finished") {
+    const { previous, current, official, alpha } = this.match;
+    if (official.phase === "finished") {
+      this.finish();
       for (const side of [0, 1] as const) {
         const x = side === 0 ? -555 : 555;
-        this.players[side].update(this.podium[side], x, 0, 300, delta, reactionOf(current, side), 2.4);
+        this.players[side].update(this.podium[side], x, 0, 300, delta, reactionOf(official, side), 2.4);
       }
-      this.hud.update(current);
+      this.hud.update(official);
       return;
     }
     this.audio.movement(current, delta);
@@ -78,7 +95,7 @@ export class MatchScene extends Phaser.Scene {
       const a = previous.players[side];
       const b = current.players[side];
       this.players[side].update(
-        b, mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t), delta, reactionOf(current, side),
+        b, mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t), delta, reactionOf(official, side),
       );
     }
     const { ball: a } = previous;
@@ -86,7 +103,7 @@ export class MatchScene extends Phaser.Scene {
     this.ballAngle += (b.vx / BALL.radius) * delta * 0.35;
     this.ball.update(mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t), this.ballAngle);
     this.marker.update(current);
-    this.hud.update(current);
+    this.hud.update(official);
   }
 
   private onEvent(event: GameEvent): void {
@@ -102,15 +119,43 @@ export class MatchScene extends Phaser.Scene {
         this.effects.bounce(event.x, event.z);
         break;
       }
-      case "finished":
-        for (const layer of this.net) layer.setVisible(false);
-        this.controls.hide();
-        this.ball.update(0, 50, 374, 0.2, 2.5);
-        addButton(this, WORLD_VIEW.width / 2, 475, "REJOUER", COLORS.yellow, () =>
-          this.scene.restart(),
-        );
-        break;
     }
+  }
+
+  private finish(): void {
+    if (this.isOver) return;
+    this.isOver = true;
+    for (const layer of this.net) layer.setVisible(false);
+    this.marker.hide();
+    this.controls.hide();
+    this.ball.update(0, 50, 374, 0.2, 2.5);
+    addButton(this, WORLD_VIEW.width / 2, 475, "REJOUER", COLORS.yellow, () => {
+      if (this.online) this.online.askRematch();
+      else this.scene.restart();
+    });
+  }
+}
+
+export interface MatchData {
+  /** null contre le bot. */
+  online: OnlineSession | null;
+}
+
+/** Ce que le joueur doit savoir sur l'état du match en ligne. */
+function noticeOf({ connection, status, side }: OnlineSession): string {
+  if (status?.phase === "left") return "Ton ami a quitté le match";
+  if (connection === "closed") return "Connexion perdue";
+  if (connection === "lost") return "Connexion perdue, on te reconnecte…";
+  switch (status?.phase) {
+    case "countdown":
+      return `Tu joues en ${TEAM_NAMES[side].toLowerCase()}, début dans ${status.countdown}`;
+    case "paused":
+      return "Ton ami a perdu la connexion, on l'attend…";
+    case "finished":
+      if (status.rematch[side]) return "En attente de ton ami…";
+      return status.rematch[side === 0 ? 1 : 0] ? "Ton ami veut rejouer !" : "";
+    default:
+      return "";
   }
 }
 

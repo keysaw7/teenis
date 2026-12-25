@@ -2,14 +2,16 @@ import { DT, botInput, createGame, step } from "@jeumaza/shared";
 import type { GameEvent, GameState, PlayerInput, Side } from "@jeumaza/shared";
 
 /**
- * Source d'un match, vue par l'affichage. LocalMatch joue contre le bot ;
- * une future OnlineMatch suivra la même interface avec l'état du serveur.
+ * Source d'un match, vue par l'affichage. LocalMatch joue contre le bot,
+ * OnlineMatch contre un ami.
  */
 export interface Match {
   readonly mySide: Side;
   /** États à interpoler pour un rendu fluide, quel que soit le taux de l'écran. */
   readonly previous: GameState;
   readonly current: GameState;
+  /** Score et phase confirmés. En ligne, `current` a un peu d'avance sur le serveur. */
+  readonly official: GameState;
   /** Position entre `previous` (0) et `current` (1). */
   readonly alpha: number;
   update(deltaSeconds: number, input: PlayerInput): GameEvent[];
@@ -24,6 +26,10 @@ export class LocalMatch implements Match {
   constructor() {
     this.current = createGame();
     this.previous = structuredClone(this.current);
+  }
+
+  get official(): GameState {
+    return this.current;
   }
 
   get alpha(): number {

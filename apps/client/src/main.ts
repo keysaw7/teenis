@@ -1,5 +1,6 @@
 import * as Phaser from "phaser";
 import "@fontsource/fredoka/latin-700.css";
+import { LobbyScene } from "./scenes/LobbyScene.ts";
 import { MatchScene } from "./scenes/MatchScene.ts";
 import { MenuScene } from "./scenes/MenuScene.ts";
 import { FONT } from "./theme.ts";
@@ -21,7 +22,7 @@ const game = new Phaser.Game({
   },
   // Joystick, saut et tir en même temps, plus un doigt de marge.
   input: { activePointers: 4 },
-  scene: [MenuScene, MatchScene],
+  scene: [MenuScene, LobbyScene, MatchScene],
 });
 
 // Accès depuis la console du navigateur, en développement seulement.
