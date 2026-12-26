@@ -39,6 +39,14 @@ export interface ReadyMessage {
   skins: SkinNames;
 }
 
+/** Décor choisi par l'hôte. Il ne change rien au jeu, le serveur ne fait que le transmettre. */
+export const DEFAULT_MAP = "stade";
+
+/** Options envoyées à la création d'un match. */
+export interface CreateOptions {
+  map: string;
+}
+
 export interface WelcomeMessage {
   side: Side;
 }
@@ -54,6 +62,7 @@ export interface StatusMessage {
   countdown: number;
   rematch: [boolean, boolean];
   skins: SkinNames;
+  map: string;
 }
 
 export interface TimedEvent {
@@ -87,8 +96,16 @@ export function parseInput(raw: unknown): InputMessage | null {
 export function parseSkin(raw: unknown, side: Side): string {
   const skins = (raw as Partial<ReadyMessage> | null | undefined)?.skins;
   const skin: unknown = Array.isArray(skins) ? skins[side] : null;
-  return typeof skin === "string" && /^[a-z]{1,20}$/.test(skin) ? skin : DEFAULT_SKIN;
+  return isName(skin) ? skin : DEFAULT_SKIN;
 }
+
+/** Le décor demandé, ou le stade si l'option est absente ou invalide. */
+export function parseMap(raw: unknown): string {
+  const map: unknown = (raw as Partial<CreateOptions> | null | undefined)?.map;
+  return isName(map) ? map : DEFAULT_MAP;
+}
+
+const isName = (raw: unknown): raw is string => typeof raw === "string" && /^[a-z]{1,20}$/.test(raw);
 
 /** Les commandes valides d'un message, dans l'ordre reçu. */
 export function parseInputs(raw: unknown): InputMessage[] {

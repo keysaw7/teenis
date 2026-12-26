@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BALL, COURT, NO_INPUT, PLAYER, RULES, TICK_RATE, botInput, createGame, isInCourt, parseInput, parseSkin, step,
+  BALL, COURT, NO_INPUT, PLAYER, RULES, TICK_RATE, botInput, createGame, isInCourt, parseInput, parseMap, parseSkin, step,
 } from "../src/index.ts";
 import type { GameEvent, GameState, PlayerInput } from "../src/index.ts";
 
@@ -289,5 +289,12 @@ describe("parseSkin", () => {
     for (const raw of [undefined, null, "volt", { skins: "volt" }, { skins: [1, 2] }, { skins: ["../x", ""] }]) {
       expect(parseSkin(raw, 0)).toBe("classic");
     }
+  });
+});
+
+describe("parseMap", () => {
+  it("garde un nom simple et ignore le reste", () => {
+    expect(parseMap({ map: "plage" })).toBe("plage");
+    for (const raw of [undefined, null, {}, { map: 3 }, { map: "../x" }]) expect(parseMap(raw)).toBe("stade");
   });
 });

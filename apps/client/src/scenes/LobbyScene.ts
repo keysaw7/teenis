@@ -7,6 +7,7 @@ import { COLORS, textStyle } from "../theme.ts";
 import { PlayerView } from "../view/PlayerView.ts";
 import { addButton, addMenuButton, addSoundButton } from "../view/button.ts";
 import { drawCourt } from "../view/court.ts";
+import { chosenMap, isMapReady, loadMap } from "../view/maps.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
 import { addStadium } from "../view/stadium.ts";
 import type { MatchData } from "./MatchScene.ts";
@@ -17,6 +18,9 @@ export interface LobbyData {
 }
 
 const CENTER = WORLD_VIEW.width / 2;
+
+/** Temps laissé à la map de l'hôte pour arriver, en ms. Le décompte du match dure 3 s. */
+const MAP_WAIT = 1500;
 
 /** Crée ou rejoint un match, puis attend l'autre joueur. */
 export class LobbyScene extends Phaser.Scene {
@@ -29,6 +33,9 @@ export class LobbyScene extends Phaser.Scene {
   private code!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
   private action: Phaser.GameObjects.Container | null = null;
+  /** Heure à laquelle le match était prêt à commencer. */
+  private readyAt: number | null = null;
+  private requestedMap: string | null = null;
   private readonly lineup = createGame().players;
 
   constructor() {
@@ -39,12 +46,16 @@ export class LobbyScene extends Phaser.Scene {
     this.matchId = matchId;
     this.session = null;
     this.action = null;
+    this.readyAt = null;
+    this.requestedMap = null;
   }
 
   create(): void {
     GameAudio.forScene(this).enter("menu");
-    addStadium(this);
-    drawCourt(this);
+    // L'hôte attend déjà sur sa map ; l'invité découvre la sienne au début du match.
+    const map = this.matchId ? undefined : chosenMap();
+    addStadium(this, map);
+    drawCourt(this, map);
     addSoundButton(this);
     this.players = [new PlayerView(this, 0), new PlayerView(this, 1)];
     this.title = this.add.text(CENTER, 150, "", textStyle(56)).setOrigin(0.5).setDepth(500);
@@ -58,15 +69,22 @@ export class LobbyScene extends Phaser.Scene {
     void this.connect();
   }
 
-  override update(_time: number, deltaMs: number): void {
+  override update(time: number, deltaMs: number): void {
     for (const side of [0, 1] as const) {
       const x = side === 0 ? -530 : 530;
       this.players[side].update(this.lineup[side], x, 0, 300, deltaMs / 1000, null, 2.5);
     }
     const { session } = this;
     if (!session) return;
+    const { map } = session;
+    if (session.status && this.requestedMap !== map) {
+      this.requestedMap = map;
+      loadMap(this, map, () => {});
+    }
     if (session.match) {
-      this.scene.start("Match", { online: session } satisfies MatchData);
+      this.readyAt ??= time;
+      if (!isMapReady(this, map) && time - this.readyAt < MAP_WAIT) return;
+      this.scene.start("Match", { online: session, map } satisfies MatchData);
     } else if (session.connection === "closed" || session.status?.phase === "left") {
       session.leave();
       this.session = null;

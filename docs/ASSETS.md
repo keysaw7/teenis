@@ -33,6 +33,9 @@ six par ligne, poses dans l'ordre de `SKIN_POSE_START` (`view/skins.ts`). `<équ
 ajoute la levée et la retournée. `<équipe>-apercus.webp`
 contient les vignettes du vestiaire, dans l'ordre de `SKINS`.
 
+Les maps sont dans `sprites/maps/` et décrites dans [ASSETS-MAPS.md](ASSETS-MAPS.md). Le stade utilise
+les calques `stade`, `court`, `filet` et `poteau` ci-dessous.
+
 ## Décor, interface et effets
 
 | Fichiers WebP | Usage |

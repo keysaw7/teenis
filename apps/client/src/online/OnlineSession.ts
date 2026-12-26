@@ -1,6 +1,7 @@
 import type { Room } from "@colyseus/sdk";
-import { DEFAULT_SERVER_PORT, DUEL_ROOM, MSG } from "@jeumaza/shared";
-import type { ReadyMessage, Side, SnapshotMessage, StatusMessage, WelcomeMessage } from "@jeumaza/shared";
+import { DEFAULT_MAP, DEFAULT_SERVER_PORT, DUEL_ROOM, MSG } from "@jeumaza/shared";
+import type { CreateOptions, ReadyMessage, Side, SnapshotMessage, StatusMessage, WelcomeMessage } from "@jeumaza/shared";
+import { chosenMap } from "../view/maps.ts";
 import { equippedSkin } from "../view/skins.ts";
 import { OnlineMatch } from "./OnlineMatch.ts";
 
@@ -28,11 +29,14 @@ export class OnlineSession {
   connection: "ok" | "lost" | "closed" = "ok";
   private seq = 0;
 
-  /** Crée un match, ou rejoint celui de l'invitation. */
+  /** Crée un match sur la map choisie, ou rejoint celui de l'invitation. */
   static async open(matchId: string | null): Promise<OnlineSession> {
     const { Client } = await import("@colyseus/sdk");
     const client = new Client(serverUrl());
-    if (!matchId) return new OnlineSession(await client.create(DUEL_ROOM));
+    if (!matchId) {
+      const options: CreateOptions = { map: chosenMap() };
+      return new OnlineSession(await client.create(DUEL_ROOM, options));
+    }
     // Page rechargée en plein match : on reprend sa place.
     const token = savedToken(matchId);
     if (token) {
@@ -84,6 +88,11 @@ export class OnlineSession {
   /** À taper dans le jeu pour rejoindre ce match. */
   get code(): string {
     return this.room.roomId;
+  }
+
+  /** Décor choisi par l'hôte. */
+  get map(): string {
+    return this.status?.map ?? DEFAULT_MAP;
   }
 
   get link(): string {

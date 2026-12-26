@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import "@fontsource/fredoka/latin-700.css";
 import { JoinScene } from "./scenes/JoinScene.ts";
 import { LobbyScene } from "./scenes/LobbyScene.ts";
+import { MapsScene } from "./scenes/MapsScene.ts";
 import { MatchScene } from "./scenes/MatchScene.ts";
 import { MenuScene } from "./scenes/MenuScene.ts";
 import { SkinsScene } from "./scenes/SkinsScene.ts";
@@ -24,7 +25,7 @@ const game = new Phaser.Game({
   },
   // Joystick, saut et tir en même temps, plus un doigt de marge.
   input: { activePointers: 4 },
-  scene: [MenuScene, JoinScene, LobbyScene, SkinsScene, MatchScene],
+  scene: [MenuScene, JoinScene, LobbyScene, SkinsScene, MapsScene, MatchScene],
 });
 
 fillScreen(game, parent);

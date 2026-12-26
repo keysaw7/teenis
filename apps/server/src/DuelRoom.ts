@@ -2,8 +2,8 @@ import { randomInt } from "node:crypto";
 import { Room } from "@colyseus/core";
 import type { Client } from "@colyseus/core";
 import {
-  CODE_LENGTH, DEFAULT_SKIN, DUEL_ROOM, MSG, SNAPSHOT_EVERY, TICK_RATE, createGame, otherSide,
-  parseInputs, parseSkin, step,
+  CODE_LENGTH, DEFAULT_MAP, DEFAULT_SKIN, DUEL_ROOM, MSG, SNAPSHOT_EVERY, TICK_RATE, createGame, otherSide,
+  parseInputs, parseMap, parseSkin, step,
 } from "@jeumaza/shared";
 import type {
   GameState, RoomPhase, Side, SkinNames, SnapshotMessage, StatusMessage, TimedEvent, WelcomeMessage,
@@ -42,12 +42,14 @@ export class DuelRoom extends Room {
   private countdownTicks = 0;
   private rematch: [boolean, boolean] = [false, false];
   private readonly skins: SkinNames = [DEFAULT_SKIN, DEFAULT_SKIN];
+  private map: string = DEFAULT_MAP;
   private readonly sides = new Map<string, Side>();
   private readonly online: [boolean, boolean] = [false, false];
   private readonly queues = [new InputQueue(), new InputQueue()] as const;
   private events: TimedEvent[] = [];
 
-  override async onCreate(): Promise<void> {
+  override async onCreate(options: unknown): Promise<void> {
+    this.map = parseMap(options);
     this.roomId = newCode();
     // Un message envoyé dès la connexion pourrait arriver avant que le joueur écoute.
     this.onMessage(MSG.ready, (client: Client, raw: unknown) => {
@@ -159,6 +161,7 @@ export class DuelRoom extends Room {
       countdown: Math.ceil(this.countdownTicks / TICK_RATE),
       rematch: this.rematch,
       skins: this.skins,
+      map: this.map,
     } satisfies StatusMessage);
   }
 

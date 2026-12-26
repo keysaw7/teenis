@@ -9,11 +9,12 @@ import { BallView } from "../view/BallView.ts";
 import { PlayerView } from "../view/PlayerView.ts";
 import { addButton, addSoundButton, preloadButtons } from "../view/button.ts";
 import { drawCourt } from "../view/court.ts";
+import { unloadMaps } from "../view/maps.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
 import { preloadEquippedSkins } from "../view/skins.ts";
 import { addStadium, preloadStadium } from "../view/stadium.ts";
 import type { LobbyData } from "./LobbyScene.ts";
-import type { MatchData } from "./MatchScene.ts";
+import type { MapsData } from "./MapsScene.ts";
 
 export class MenuScene extends Phaser.Scene {
   private players!: [PlayerView, PlayerView];
@@ -25,6 +26,7 @@ export class MenuScene extends Phaser.Scene {
 
   preload(): void {
     preloadEquippedSkins(this);
+    unloadMaps(this);
     if (this.textures.exists("stade")) return;
     const bar = document.querySelector<HTMLProgressElement>("#loading progress");
     this.load.on("progress", (value: number) => {
@@ -55,10 +57,10 @@ export class MenuScene extends Phaser.Scene {
     new BallView(this).update(0, 50, 374, 0.2, 2.5);
 
     addButton(this, center, 112, "JOUER", COLORS.yellow, () =>
-      this.scene.start("Match", { online: null } satisfies MatchData),
+      this.scene.start("Maps", { isHost: false } satisfies MapsData),
     );
     addButton(this, center - 171, 295, "INVITER", COLORS.blue, () =>
-      this.scene.start("Lobby", { matchId: null } satisfies LobbyData), { width: 330, font: 50 });
+      this.scene.start("Maps", { isHost: true } satisfies MapsData), { width: 330, font: 50 });
     addButton(this, center + 171, 295, "REJOINDRE", COLORS.blue, () =>
       this.scene.start("Join"), { width: 330, font: 50 });
     addButton(this, center, 478, "SKINS", COLORS.purple, () => this.scene.start("Skins"));

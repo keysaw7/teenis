@@ -27,7 +27,7 @@ const until = (read: () => unknown, value: unknown, timeout = 6000) =>
   expect.poll(read, { timeout, interval: 20 }).toBe(value);
 
 it("un match par invitation, avec coupure, retour puis départ", async () => {
-  const host = await new Client(URL).create(DUEL_ROOM);
+  const host = await new Client(URL).create(DUEL_ROOM, { map: "plage" });
   expect(host.roomId).toMatch(/^\d{4}$/);
   const a = watch(host, { skins: ["volt", "retro"] });
   await until(() => a.status?.phase, "waiting");
@@ -37,6 +37,7 @@ it("un match par invitation, avec coupure, retour puis départ", async () => {
   await until(() => a.status?.phase, "countdown");
   expect([a.status?.skins, b.status?.skins]).toEqual([["volt", "eclipse"], ["volt", "eclipse"]]);
   expect([a.side, b.side]).toEqual([0, 1]);
+  expect([a.status?.map, b.status?.map]).toEqual(["plage", "plage"]);
   await expect(new Client(URL).joinById(host.roomId)).rejects.toMatchObject({ code: 522 });
 
   await until(() => a.status?.phase, "playing");
@@ -71,6 +72,7 @@ it("l'hôte peut quitter l'appli pour envoyer le lien, puis reprendre sa place",
   const guest = await new Client(URL).joinById(host.roomId);
   const b = watch(guest);
   await until(() => b.status?.phase, "waiting");
+  expect(b.status?.map).toBe("stade");
   const back = await new Client(URL).reconnect(token);
   const a = watch(back);
   await until(() => a.status?.phase, "countdown");

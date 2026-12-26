@@ -1,9 +1,12 @@
 import * as Phaser from "phaser";
+import { ambienceKey } from "../view/maps.ts";
 import type { GameEvent, GameState, Side } from "@jeumaza/shared";
 
 const VARIANTS = { kick: 3, smash: 2, head: 3, lift: 2, bicycle: 2, bounce: 3, step: 4 } as const;
 const CUES = ["net", "jump", "land", "point", "lost", "win", "lose", "click", "ooh", "cheer"] as const;
 const LOOPS = { menu: 0.21, match: 0.115, stands: 0.12 };
+/** Volume du fond sonore d'une map. */
+const AMBIENCE = 0.12;
 const PREFERENCE = "jeumaza.sound";
 type Group = keyof typeof VARIANTS;
 const VOLUMES = { kick: 0.84, head: 0.84, smash: 0.95, bicycle: 0.95 } as const;
@@ -20,6 +23,7 @@ export class GameAudio {
   private hidden = document.hidden;
   private mode: Mode = "menu";
   private rally = 0;
+  private map = "";
 
   static forScene(scene: Phaser.Scene): GameAudio {
     let audio = this.games.get(scene.game);
@@ -90,8 +94,10 @@ export class GameAudio {
     }
   }
 
-  enter(mode: Mode): void {
+  /** `map` : le fond sonore à jouer pendant le match, à la place des tribunes. */
+  enter(mode: Mode, map = ""): void {
     this.mode = mode;
+    this.map = map;
     this.rally = 0;
     for (const foot of this.feet) {
       foot.airborne = false;
@@ -110,13 +116,16 @@ export class GameAudio {
 
   private startLoops(): void {
     if (!this.audible || this.mode === "finished") return;
-    const loop = (key: keyof typeof LOOPS) => {
+    const loop = (key: string, volume: number) => {
       if (this.game.cache.audio.exists(key) && !this.game.sound.isPlaying(key)) {
-        this.game.sound.play(key, { loop: true, volume: LOOPS[key] });
+        this.game.sound.play(key, { loop: true, volume });
       }
     };
-    loop(this.mode);
-    if (this.mode === "match") loop("stands");
+    loop(this.mode, LOOPS[this.mode]);
+    if (this.mode !== "match") return;
+    const ambience = ambienceKey(this.map);
+    if (this.game.cache.audio.exists(ambience)) loop(ambience, AMBIENCE);
+    else loop("stands", LOOPS.stands);
   }
 
   click(): void {

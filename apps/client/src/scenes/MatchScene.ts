@@ -15,6 +15,7 @@ import type { Reaction } from "../view/PlayerView.ts";
 import { addButton, addMenuButton, addSoundButton } from "../view/button.ts";
 import { drawCourt, drawNet } from "../view/court.ts";
 import { Effects } from "../view/Effects.ts";
+import { isMapReady, loadMap, mapTexture } from "../view/maps.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
 import { addStadium } from "../view/stadium.ts";
 
@@ -29,6 +30,7 @@ export class MatchScene extends Phaser.Scene {
   private hud!: Hud;
   private audio!: GameAudio;
   private effects!: Effects;
+  private map!: string;
   private net!: Phaser.GameObjects.Image[];
   private readonly podium = createGame().players;
   private ballAngle = 0;
@@ -37,20 +39,19 @@ export class MatchScene extends Phaser.Scene {
     super("Match");
   }
 
-  init({ online }: MatchData): void {
+  init({ online, map }: MatchData): void {
     this.online = online;
+    this.map = map;
   }
 
   create(): void {
     this.audio = GameAudio.forScene(this);
-    this.audio.enter("match");
+    this.audio.enter("match", this.map);
     this.effects = new Effects(this);
     this.match = this.online?.match ?? new LocalMatch();
     this.isOver = false;
     addSoundButton(this);
-    addStadium(this);
-    drawCourt(this);
-    this.net = drawNet(this);
+    this.drawMap();
     this.marker = new LandingMarker(this);
     const skins = this.online?.status?.skins;
     this.players = [new PlayerView(this, 0, skins?.[0]), new PlayerView(this, 1, skins?.[1])];
@@ -63,13 +64,31 @@ export class MatchScene extends Phaser.Scene {
     });
   }
 
+  private drawMap(): void {
+    const { map } = this;
+    const decor = addStadium(this, map);
+    const court = drawCourt(this, map);
+    const [net, post] = drawNet(this, map);
+    this.net = [net, post];
+    if (isMapReady(this, map)) return;
+    // Connexion lente : le match commence dans le stade, puis la map prend sa place.
+    loadMap(this, map, () => {
+      if (!isMapReady(this, map)) return;
+      decor.setTexture(mapTexture(this, map, "decor"));
+      court.setTexture(mapTexture(this, map, "court"));
+      net.setTexture(mapTexture(this, map, "filet"));
+      post.setTexture(mapTexture(this, map, "poteau"));
+      this.audio.enter("match", map);
+    });
+  }
+
   override update(_time: number, deltaMs: number): void {
     const delta = deltaMs / 1000;
     if (this.online) {
       const { match } = this.online;
       if (match && match !== this.match) {
         // Revanche acceptée : le serveur a lancé un nouveau match.
-        this.scene.restart({ online: this.online } satisfies MatchData);
+        this.scene.restart({ online: this.online, map: this.map } satisfies MatchData);
         return;
       }
       this.hud.notice(noticeOf(this.online));
@@ -139,7 +158,7 @@ export class MatchScene extends Phaser.Scene {
     this.ball.update(0, 50, 374, 0.2, 2.5);
     addButton(this, WORLD_VIEW.width / 2, 475, "REJOUER", COLORS.yellow, () => {
       if (this.online) this.online.askRematch();
-      else this.scene.restart();
+      else this.scene.restart({ online: null, map: this.map } satisfies MatchData);
     });
   }
 }
@@ -147,6 +166,7 @@ export class MatchScene extends Phaser.Scene {
 export interface MatchData {
   /** null contre le bot. */
   online: OnlineSession | null;
+  map: string;
 }
 
 /** Ce que le joueur doit savoir sur l'état du match en ligne. */
