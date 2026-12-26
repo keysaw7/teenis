@@ -63,8 +63,8 @@ export interface GameState {
   hitter: Side;
   /** Le ballon a déjà rebondi une fois dans le camp du receveur. */
   hasBounced: boolean;
-  /** Le receveur a levé le ballon : il doit le renvoyer avant qu'il touche le sol. */
-  isLifted: boolean;
+  /** Levées du receveur depuis la dernière frappe. Dès la première, le ballon ne doit plus tomber. */
+  lifts: number;
   /** Frappes depuis le service, celui-ci compris. */
   rally: number;
   sinceKick: number;

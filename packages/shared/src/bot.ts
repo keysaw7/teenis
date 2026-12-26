@@ -15,6 +15,8 @@ const BOT = {
   headChance: 0.3,
   /** Chance de lever le ballon pour tenter une retournée. */
   liftChance: 0.15,
+  /** Chance de relever encore, comme un jongle. */
+  juggleChance: 0.25,
 } as const;
 
 /** Nombre entre 0 et 1, stable pendant toute une frappe : le bot n'hésite pas. */
@@ -87,13 +89,18 @@ export function botInput(state: GameState, side: Side): PlayerInput {
   if (state.phase !== "rally" || state.hitter === side) return goTo(homeX, 0);
   if (state.sinceKick < BOT.reaction) return goTo(me.x, me.z);
 
-  if (state.isLifted) {
+  if (state.lifts > 0) {
     const gravity = ballGravity(state.rally);
     const time = timeToHeight(ball, LIFT.catchHeight, gravity) ?? 0;
     const moving = goTo(ball.x + ball.vx * time - dir * 15, ball.z + ball.vz * time);
     const shot = me.kickHeld ? null : shotFor(state, side);
     if (me.y > 0) return shot === "bicycle" && ball.vy < 0 ? aim : moving;
     if (ball.vy > 0) return moving;
+    if (state.lifts < LIFT.max && noise(state, side, 8 + state.lifts) < BOT.juggleChance) {
+      const spot = timeToHeight(ball, 90, gravity) ?? 0;
+      const under = goTo(ball.x + ball.vx * spot - dir * 15, ball.z + ball.vz * spot);
+      return { ...under, jump: ball.y < 110 && canLift(state, side) && !me.jumpHeld };
+    }
     // Trop tard pour sauter : il renvoie de la tête ou du pied.
     if (ball.y < LIFT.catchHeight - 30) return shot ? aim : moving;
     return { ...moving, jump: time < 0.2 && !me.jumpHeld };

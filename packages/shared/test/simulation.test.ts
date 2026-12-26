@@ -170,7 +170,7 @@ describe("levée et retournée", () => {
   it("le bouton de saut lève un ballon bas, et fait sauter sinon", () => {
     const { game, events } = lifted();
     expect(events.map((e) => e.type)).toEqual(["lift"]);
-    expect(game.isLifted).toBe(true);
+    expect(game.lifts).toBe(1);
     expect(game.players[0].y).toBe(0);
     const high = rally({ y: 200 });
     Object.assign(high.players[0], { x: -330 });
@@ -178,20 +178,33 @@ describe("levée et retournée", () => {
     expect(high.players[0].y).toBeGreaterThan(0);
   });
 
-  it("ne permet qu'une levée, puis le point est perdu si le ballon tombe", () => {
+  it("trois levées d'affilée au plus, puis le point est perdu si le ballon tombe", () => {
     const { game } = lifted();
-    step(game, idle);
-    game.ball.y = 70;
-    expect(step(game, [input({ jump: true }), NO_INPUT])).toEqual([]);
+    const lifts = () => {
+      // Appuie à chaque fois que le ballon retombe aux jambes.
+      while (game.ball.vy > 0 || game.ball.y > 110) step(game, idle);
+      return step(game, [input({ jump: true }), NO_INPUT]).map((e) => e.type);
+    };
+    expect(lifts()).toEqual(["lift"]);
+    expect(lifts()).toEqual(["lift"]);
+    expect(game.lifts).toBe(3);
+    expect(lifts()).toEqual([]);
     runUntil(game, "point");
     expect(game.lastPoint).toEqual({ side: 1, reason: "lift" });
+  });
+
+  it("un double appui ne gâche pas une levée : il faut que le ballon retombe", () => {
+    const { game } = lifted();
+    step(game, idle);
+    expect(step(game, [input({ jump: true }), NO_INPUT])).toEqual([]);
+    expect(game.lifts).toBe(1);
   });
 
   it("l'adversaire ne peut pas lever son propre tir", () => {
     const game = rally({ x: 300, y: 70 });
     Object.assign(game.players[1], { x: 330 });
     expect(step(game, [NO_INPUT, input({ jump: true })])).toEqual([]);
-    expect(game.isLifted).toBe(false);
+    expect(game.lifts).toBe(0);
   });
 
   it("flèche, flèche, frappe : une retournée plus rapide qu'un smash, dans le court", () => {
@@ -206,7 +219,7 @@ describe("levée et retournée", () => {
           shot = step(game, [input({ kick, moveX, moveZ }), NO_INPUT]).find((e) => e.type === "kick");
         }
         expect(shot).toMatchObject({ shot: "bicycle" });
-        expect(game.isLifted).toBe(false);
+        expect(game.lifts).toBe(0);
         const events = runUntil(game, "bounce");
         expect(events.some((e) => e.type === "net")).toBe(false);
         expect(isInCourt(game.ball.x, game.ball.z)).toBe(true);
@@ -219,7 +232,7 @@ describe("levée et retournée", () => {
       const game = rally({ x, y: 60, z: 300, vx: 400 });
       Object.assign(game.players[0], { x, z: 320 });
       step(game, [input({ jump: true, moveX: x < -400 ? -1 : 1, moveZ: 1 }), NO_INPUT]);
-      expect(game.isLifted).toBe(true);
+      expect(game.lifts).toBe(1);
       const events = runUntil(game, "point");
       expect(events.some((e) => e.type === "net")).toBe(false);
       expect(game.ball.x).toBeLessThan(0);

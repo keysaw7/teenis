@@ -19,7 +19,7 @@ export class LandingMarker {
   update(state: GameState): void {
     const { ball } = state;
     const time = timeToHeight(ball, BALL.radius, ballGravity(state.rally));
-    const isShown = state.phase === "rally" && (state.isLifted || !state.hasBounced) && time !== null;
+    const isShown = state.phase === "rally" && (state.lifts > 0 || !state.hasBounced) && time !== null;
     this.ring.setVisible(isShown);
     if (!isShown) return;
     const x = ball.x + ball.vx * time;

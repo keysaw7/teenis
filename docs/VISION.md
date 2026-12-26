@@ -10,7 +10,7 @@ Un tennis-ballon 1v1 nerveux, compris en deux secondes et jouable avec un ami vi
 
 ## Règles
 
-- Un seul rebond autorisé, une seule frappe par camp, précédée au plus d'une levée. La volée est permise.
+- Un seul rebond autorisé, une seule frappe par camp, précédée au plus de trois levées. La volée est permise.
 - Point perdu : deux rebonds, ballon dehors ou dans le filet.
 - Premier à 7 avec 2 points d'écart ; à 10, un seul point suffit.
 - Le service change tous les deux points.
@@ -25,7 +25,8 @@ Un tennis-ballon 1v1 nerveux, compris en deux secondes et jouable avec un ami vi
   l'air. La tête renvoie plus vite et plus tendu, dans une zone plus étroite.
 - La flèche fait sauter, ou lève le ballon s'il est bas et à portée. Sauter puis frapper ce ballon
   levé fait une retournée, le coup le plus puissant. Le stick décale la levée.
-- Une seule levée par échange de chaque côté. Si le ballon levé touche le sol, le point est perdu.
+- Jusqu'à trois levées d'affilée, comme des jongles : on relève quand le ballon retombe aux jambes.
+  Ensuite il faut renvoyer. Si le ballon levé touche le sol, le point est perdu.
 
 ## Étapes
 

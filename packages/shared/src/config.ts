@@ -72,6 +72,8 @@ export const HEAD = {
 
 /** Levée : on se fait une passe à soi-même pour préparer une retournée. */
 export const LIFT = {
+  /** Levées d'affilée, comme des jongles, avant de devoir renvoyer. */
+  max: 3,
   /** Au-dessus de cette hauteur, le bouton fait sauter. */
   maxHeight: 135,
   /** Sommet de la levée. */

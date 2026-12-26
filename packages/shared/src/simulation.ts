@@ -43,7 +43,7 @@ export function createGame(server: Side = 0): GameState {
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },
     hitter: server,
     hasBounced: false,
-    isLifted: false,
+    lifts: 0,
     rally: 0,
     sinceKick: 0,
   };
@@ -59,7 +59,7 @@ function startServe(state: GameState, server: Side): void {
   state.players[server].x = -attackDir(server) * (COURT.halfLength + 30);
   state.hitter = server;
   state.hasBounced = false;
-  state.isLifted = false;
+  state.lifts = 0;
   state.rally = 0;
   state.sinceKick = 0;
   holdBall(state);
@@ -199,18 +199,19 @@ export function shotFor(state: GameState, side: Side): Shot | null {
   if (isGrounded && isInReach(state, side, true)) return "head";
   if (!isInReach(state, side, false)) return null;
   if (isGrounded || state.ball.y < KICK.smashHeight) return "kick";
-  return state.isLifted ? "bicycle" : "smash";
+  return state.lifts > 0 ? "bicycle" : "smash";
 }
 
 /** Geste montré quand la frappe part avant que le ballon soit à portée. */
 function missedShot(state: GameState, side: Side): Shot {
   if (state.players[side].y === 0) return "kick";
-  return state.isLifted && state.hitter !== side ? "bicycle" : "smash";
+  return state.lifts > 0 && state.hitter !== side ? "bicycle" : "smash";
 }
 
-/** Une seule levée par échange de son côté, les pieds au sol et sur un ballon bas. */
+/** Les pieds au sol, sur un ballon bas. Pour relever, il faut attendre que le ballon retombe. */
 export function canLift(state: GameState, side: Side): boolean {
-  return state.phase === "rally" && state.hitter !== side && !state.isLifted &&
+  const isReady = state.lifts === 0 || (state.lifts < LIFT.max && state.ball.vy < 0);
+  return state.phase === "rally" && state.hitter !== side && isReady &&
     state.players[side].y === 0 && state.ball.y <= LIFT.maxHeight && isInReach(state, side, false);
 }
 
@@ -229,7 +230,7 @@ function liftBall(state: GameState, side: Side, input: PlayerInput, events: Game
   const time = timeToHeight(ball, LIFT.catchHeight, gravity) ?? 1;
   ball.vx = (-depth * dir - ball.x) / time;
   ball.vz = (targetZ - ball.z) / time;
-  state.isLifted = true;
+  state.lifts++;
   p.gesture = "lift";
   p.kickActive = 0;
   p.kickCooldown = KICK.cooldown;
@@ -247,7 +248,7 @@ function kickBall(
   p.gesture = shot;
   state.hitter = side;
   state.hasBounced = false;
-  state.isLifted = false;
+  state.lifts = 0;
   state.sinceKick = 0;
   state.rally++;
   const gravity = ballGravity(state.rally);
@@ -334,7 +335,7 @@ function moveBall(state: GameState, events: GameEvent[]): void {
 function judgeBounce(state: GameState, events: GameEvent[]): void {
   const { ball, hitter } = state;
   const receiver = otherSide(hitter);
-  if (state.isLifted) endPoint(state, hitter, "lift", events);
+  if (state.lifts > 0) endPoint(state, hitter, "lift", events);
   else if (state.hasBounced) endPoint(state, hitter, "doubleBounce", events);
   else if (ball.x * attackDir(hitter) < 0) endPoint(state, receiver, "net", events);
   else if (!isInCourt(ball.x, ball.z)) endPoint(state, receiver, "out", events);
