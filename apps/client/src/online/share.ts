@@ -2,7 +2,7 @@
 export async function shareInvite(code: string, url: string): Promise<boolean> {
   if (navigator.share) {
     try {
-      await navigator.share({ title: "Jeumaza", text: `Je te défie au tennis-ballon ! Code : ${code}`, url });
+      await navigator.share({ title: "Teenis", text: `Je te défie au tennis-ballon ! Code : ${code}`, url });
       return false;
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return false;
