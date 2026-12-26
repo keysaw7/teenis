@@ -1,15 +1,16 @@
 import * as Phaser from "phaser";
 import type { Side } from "@jeumaza/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
-import { COLORS, TEAM_NAMES, textStyle } from "../theme.ts";
+import { COLORS, TEAM_NAMES, displayStyle, textStyle } from "../theme.ts";
 import { addMenuButton, addSoundButton } from "../view/button.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
+import { drawSlab } from "../view/slab.ts";
 import { equipSkin, equippedSkin, preloadSkinPreviews, SKINS, TEAMS } from "../view/skins.ts";
 import { addStadium } from "../view/stadium.ts";
 
 const CENTER = WORLD_VIEW.width / 2;
 const CARD = { width: 336, height: 480, gap: 30, y: 529 };
-const TAB = { width: 232, height: 74, gap: 18, y: 197 };
+const TAB = { width: 240, height: 74, gap: 4, y: 197 };
 
 interface SkinCard {
   x: number;
@@ -61,7 +62,7 @@ export class SkinsScene extends Phaser.Scene {
   private addTeamTab(side: Side): Phaser.GameObjects.Graphics {
     const x = CENTER + (side === 0 ? -1 : 1) * (TAB.width + TAB.gap) / 2;
     const panel = this.add.graphics().setPosition(x, TAB.y);
-    this.add.text(x, TAB.y, TEAM_NAMES[side], textStyle(45)).setOrigin(0.5);
+    this.add.text(x, TAB.y, TEAM_NAMES[side].toUpperCase(), displayStyle(42)).setOrigin(0.5);
     this.add.zone(x, TAB.y, TAB.width, TAB.height).setInteractive({ useHandCursor: true })
       .on("pointerup", () => {
         this.side = side;
@@ -76,10 +77,7 @@ export class SkinsScene extends Phaser.Scene {
       const active = this.side === side;
       const tab = this.tabs[side];
       tab.clear();
-      tab.fillStyle(active ? COLORS.teams[side] : 0x151d42);
-      tab.fillRoundedRect(-TAB.width / 2, -TAB.height / 2, TAB.width, TAB.height, 34);
-      tab.lineStyle(4, active ? 0xfff0cc : 0x47547b);
-      tab.strokeRoundedRect(-TAB.width / 2, -TAB.height / 2, TAB.width, TAB.height, 34);
+      drawSlab(tab, 0, 0, TAB.width, TAB.height, active ? COLORS.teams[side] : COLORS.neutral, 6);
     }
 
     const team = TEAMS[this.side];

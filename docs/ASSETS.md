@@ -44,7 +44,6 @@ les calques `stade`, `court`, `filet` et `poteau` ci-dessous.
 | `court` | Gazon, lignes et bordure, 1920 × 886 |
 | `filet`, `poteau` | Deux calques transparents de 1920 × 886. Le poteau avant se superpose aux joueurs derrière lui |
 | `ballon` | Ballon, 256 × 256 |
-| `btn-play`, `btn-friends`, `btn-skins` | Boutons, 664 × 172. Libellés français dynamiques |
 | `score` | Panneau de score, 364 × 148 |
 | `stick`, `knob`, `jump`, `shoot`, `audio` | Joystick et fonds de boutons, 200 × 200 |
 | `saut`, `chaussure`, `lever`, `son`, `muet` | Pictogrammes blancs, 108 × 74 |

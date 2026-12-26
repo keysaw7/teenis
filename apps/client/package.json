@@ -11,6 +11,7 @@
   "dependencies": {
     "@colyseus/sdk": "^0.18.10",
     "@fontsource/fredoka": "^6.0.0",
+    "@fontsource/kanit": "^6.0.0",
     "@jeumaza/shared": "^0.1.0",
     "phaser": "^4.3.0"
   },

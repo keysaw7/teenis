@@ -35,7 +35,7 @@ export class JoinScene extends Phaser.Scene {
       const x = CENTER + ((i % 3) - 1) * 250;
       const y = 345 + Math.floor(i / 3) * 140;
       const isErase = key === ERASE;
-      addButton(this, x, y, key, isErase ? COLORS.purple : COLORS.blue, () => this.press(key), {
+      addButton(this, x, y, key, isErase ? COLORS.neutral : COLORS.secondary, () => this.press(key), {
         width: 236, height: 128, font: isErase ? 36 : 72,
       });
     });

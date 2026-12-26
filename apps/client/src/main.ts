@@ -1,17 +1,21 @@
 import * as Phaser from "phaser";
 import "@fontsource/fredoka/latin-700.css";
+import "@fontsource/kanit/latin-900-italic.css";
 import { JoinScene } from "./scenes/JoinScene.ts";
 import { LobbyScene } from "./scenes/LobbyScene.ts";
 import { MapsScene } from "./scenes/MapsScene.ts";
 import { MatchScene } from "./scenes/MatchScene.ts";
 import { MenuScene } from "./scenes/MenuScene.ts";
 import { SkinsScene } from "./scenes/SkinsScene.ts";
-import { FONT } from "./theme.ts";
+import { DISPLAY_FONT, FONT } from "./theme.ts";
 import { fillScreen, gameSize } from "./view/screen.ts";
 
-// Phaser dessine les textes une fois pour toutes : la police doit être prête avant.
-// Si elle ne charge pas, le jeu démarre avec la police du téléphone.
-await document.fonts.load(`700 40px ${FONT}`).catch(() => []);
+// Phaser dessine les textes une fois pour toutes : les polices doivent être prêtes avant.
+// Si elles ne chargent pas, le jeu démarre avec la police du téléphone.
+await Promise.all([
+  document.fonts.load(`700 40px ${FONT}`),
+  document.fonts.load(`italic 900 40px ${DISPLAY_FONT}`),
+]).catch(() => []);
 
 const parent = document.getElementById("game")!;
 const game = new Phaser.Game({

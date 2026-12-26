@@ -156,7 +156,7 @@ export class MatchScene extends Phaser.Scene {
     this.marker.hide();
     this.controls.hide();
     this.ball.update(0, 50, 374, 0.2, 2.5);
-    addButton(this, WORLD_VIEW.width / 2, 475, "REJOUER", COLORS.yellow, () => {
+    addButton(this, WORLD_VIEW.width / 2, 475, "REJOUER", COLORS.primary, () => {
       if (this.online) this.online.askRematch();
       else this.scene.restart({ online: null, map: this.map } satisfies MatchData);
     });

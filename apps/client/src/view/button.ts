@@ -1,7 +1,8 @@
 import type * as Phaser from "phaser";
 import { GameAudio } from "../audio/GameAudio.ts";
-import { COLORS, textStyle } from "../theme.ts";
+import { COLORS, displayStyle } from "../theme.ts";
 import { onScreen } from "./screen.ts";
+import { drawSlab } from "./slab.ts";
 
 interface ButtonOptions {
   width?: number;
@@ -10,7 +11,7 @@ interface ButtonOptions {
 }
 
 export function preloadButtons(scene: Phaser.Scene): void {
-  for (const key of ["btn-play", "btn-friends", "btn-skins", "audio", "son", "muet"]) {
+  for (const key of ["audio", "son", "muet"]) {
     scene.load.image(key, `sprites/${key}.webp`);
   }
 }
@@ -32,7 +33,7 @@ export function addSoundButton(scene: Phaser.Scene): void {
 
 /** Bouton du coin gauche, à l'écart de l'arrondi de l'écran. */
 export function addMenuButton(scene: Phaser.Scene, onClick: () => void): void {
-  const button = addButton(scene, 0, 66, "Menu", COLORS.purple, onClick, {
+  const button = addButton(scene, 0, 66, "MENU", COLORS.neutral, onClick, {
     width: 170, height: 80, font: 36,
   });
   onScreen(scene, ({ left }) => button.setX(left + 135));
@@ -47,10 +48,16 @@ export function addButton(
   onClick: () => void,
   { width = 664, height = 172, font = 82 }: ButtonOptions = {},
 ): Phaser.GameObjects.Container {
-  const key = color === COLORS.yellow ? "btn-play" : color === COLORS.blue ? "btn-friends" : "btn-skins";
-  const bg = scene.add.image(0, 0, key).setDisplaySize(width, height);
-  const text = scene.add.text(0, -height * 0.045, label, textStyle(font)).setOrigin(0.5);
-  const button = scene.add.container(x, y, [bg, text]).setDepth(500);
+  const shadow = Math.round(height * 0.07);
+  const bg = scene.add.graphics();
+  drawSlab(bg, 0, 0, width, height, color, shadow);
+  const word = (dy: number, tint: string) =>
+    scene.add.text(0, dy, label, displayStyle(font, tint)).setOrigin(0.5);
+  const texts = [word(Math.max(3, font * 0.06), "#0a0e1e"), word(0, "#ffffff")];
+  // Un libellé trop long rétrécit pour garder une marge de chaque côté.
+  const fit = Math.min(1, (width - height * 0.6) / texts[0]!.width);
+  for (const text of texts) text.setScale(fit);
+  const button = scene.add.container(x, y, [bg, ...texts]).setDepth(500);
   const hit = scene.add.zone(0, 0, width, height).setInteractive({ useHandCursor: true });
   button.add(hit);
   hit.on("pointerdown", () => button.setScale(0.95));

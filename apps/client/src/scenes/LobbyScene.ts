@@ -143,7 +143,7 @@ export class LobbyScene extends Phaser.Scene {
   private setAction(label: string | null, onClick = () => {}): void {
     this.action?.destroy();
     this.action = label
-      ? addButton(this, CENTER, 475, label, COLORS.blue, onClick, { font: 52 })
+      ? addButton(this, CENTER, 475, label, COLORS.secondary, onClick, { font: 52 })
       : null;
   }
 }
