@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { parseInputs } from "@jeumaza/shared";
 import { InputQueue } from "../src/InputQueue.ts";
 
-const input = (seq: number, kick = false) => ({ seq, moveX: 1, moveZ: 0, jump: false, kick, head: false });
+const input = (seq: number, kick = false) => ({ seq, moveX: 1, moveZ: 0, jump: false, kick });
 
 it("joue une commande par tick, dans l'ordre et une seule fois", () => {
   const queue = new InputQueue();

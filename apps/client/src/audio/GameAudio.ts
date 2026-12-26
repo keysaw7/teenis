@@ -1,11 +1,12 @@
 import * as Phaser from "phaser";
 import type { GameEvent, GameState, Side } from "@jeumaza/shared";
 
-const VARIANTS = { kick: 3, smash: 2, head: 3, bounce: 3, step: 4 } as const;
+const VARIANTS = { kick: 3, smash: 2, head: 3, lift: 2, bicycle: 2, bounce: 3, step: 4 } as const;
 const CUES = ["net", "jump", "land", "point", "lost", "win", "lose", "click", "ooh", "cheer"] as const;
 const LOOPS = { menu: 0.21, match: 0.115, stands: 0.12 };
 const PREFERENCE = "jeumaza.sound";
 type Group = keyof typeof VARIANTS;
+const VOLUMES = { kick: 0.84, head: 0.84, smash: 0.95, bicycle: 0.95 } as const;
 type Cue = (typeof CUES)[number];
 type Mode = "menu" | "match" | "finished";
 type Foot = { airborne: boolean; delay: number };
@@ -125,9 +126,12 @@ export class GameAudio {
   onMatchEvent(event: GameEvent, mySide: Side): void {
     switch (event.type) {
       case "kick":
-        this.play(event.head ? "head" : event.smash ? "smash" : "kick", event.smash ? 0.95 : 0.84);
+        this.play(event.shot, VOLUMES[event.shot]);
         this.rally++;
         if (this.rally >= 6 && this.rally % 6 === 0) this.play("ooh", 0.32);
+        break;
+      case "lift":
+        this.play("lift", 0.9);
         break;
       case "bounce": {
         const strength = Phaser.Math.Clamp((event.speed - 80) / 720, 0, 1);

@@ -3,19 +3,25 @@ import { KICK, attackDir } from "@jeumaza/shared";
 import type { PlayerState, Side } from "@jeumaza/shared";
 import { COLORS } from "../theme.ts";
 import { depthOf, project } from "./projection.ts";
-import {
-  equippedSkin, loadSkin, SKIN_FRAME_SIZE, SKIN_POSE_START, skinTexture, TEAMS,
-} from "./skins.ts";
+import { equippedSkin, loadSkin, POSES, SKIN_FRAME_SIZE, skinFrame, TEAMS } from "./skins.ts";
+import type { Pose } from "./skins.ts";
 
 export type Reaction = "win" | "lose" | null;
-type Sheet = keyof typeof SKIN_POSE_START;
 const FRAME = { frameWidth: 640, frameHeight: 640 };
 const FOOT = { x: 280, y: 625 };
+
+function poseOf(gesture: PlayerState["gesture"], isAirborne: boolean): Pose {
+  if (gesture === "head" || gesture === "lift" || gesture === "bicycle") return gesture;
+  return isAirborne ? "smash" : "kick";
+}
+
+/** Fin des images 1, 2 et 3 après le contact, puis fin du geste. La retournée dure plus longtemps. */
+const TIMING = [0.065, 0.145, 0.26] as const;
+const BICYCLE_TIMING = [0.09, 0.22, KICK.cooldown] as const;
 
 export class PlayerView {
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Ellipse;
-  private readonly skinKey: string | null;
   private stride = 0;
   private time = 0;
   private reaction: Reaction = null;
@@ -25,7 +31,7 @@ export class PlayerView {
 
   static preload(scene: Phaser.Scene): void {
     for (const team of TEAMS) {
-      for (const pose of Object.keys(SKIN_POSE_START)) {
+      for (const pose of POSES) {
         const key = `${team}-${pose}`;
         scene.load.spritesheet(key, `sprites/${key}.webp`, FRAME);
       }
@@ -35,9 +41,8 @@ export class PlayerView {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly side: Side,
-    skin: string = equippedSkin(side),
+    private readonly skin: string = equippedSkin(side),
   ) {
-    this.skinKey = skinTexture(side, skin);
     // La tenue d'un adversaire se charge pendant le décompte, sans retarder le match.
     loadSkin(scene, side, skin);
     scene.load.start();
@@ -66,7 +71,10 @@ export class PlayerView {
     const isAirborne = y > 1;
     const isRunning = !isAirborne && speed > 60;
     const sinceKick = KICK.cooldown - player.kickCooldown;
-    const isKicking = player.kickCooldown > 0 && sinceKick < 0.26;
+    const [contactEnd, followEnd, gestureEnd] = player.gesture === "bicycle" ? BICYCLE_TIMING : TIMING;
+    // Un saut lancé juste après la levée reprend la main sur elle.
+    const isCut = player.gesture === "lift" && isAirborne;
+    const isKicking = player.kickCooldown > 0 && sinceKick < gestureEnd && !isCut;
     const isRetreating = isRunning && !isKicking && player.vx * dir < -220;
     const facing = isRetreating ? -dir : dir;
 
@@ -78,15 +86,15 @@ export class PlayerView {
       this.reactionStart = this.time;
     }
 
-    let pose: Sheet = "idle";
+    let pose: Pose = "idle";
     let frame = Math.floor(this.time * 5) % 4;
     if (isKicking) {
-      pose = player.isHeading ? "head" : isAirborne ? "smash" : "kick";
+      pose = poseOf(player.gesture, isAirborne);
       // Sur contact, on saute immédiatement l'armé, y compris pour un tir anticipé.
       const elapsed = this.contactTime === null ? sinceKick - 0.035 : this.time - this.contactTime;
       if (elapsed < 0) frame = 0;
-      else if (elapsed < 0.065) frame = 1;
-      else if (elapsed < 0.145) frame = 2;
+      else if (elapsed < contactEnd) frame = 1;
+      else if (elapsed < followEnd) frame = 2;
       else frame = 3;
     } else if (isAirborne) {
       pose = "moods";
@@ -109,12 +117,11 @@ export class PlayerView {
     const ground = project(x, 0, z);
     const feet = project(x, y, z);
     const bounce = reaction === "win" && !isRunning ? Math.abs(Math.sin(this.time * 9)) * 16 : 0;
-    const skin = this.skinKey && this.scene.textures.exists(this.skinKey) ? this.skinKey : null;
+    const skin = skinFrame(this.scene, this.side, this.skin, pose, frame);
     const spriteRatio = skin ? FRAME.frameWidth / SKIN_FRAME_SIZE : 1;
     const scale = feet.scale * zoom * spriteRatio / 3;
-    const key = skin ?? `${TEAMS[this.side]}-${pose}`;
     this.sprite
-      .setTexture(key, skin ? SKIN_POSE_START[pose] + frame : frame)
+      .setTexture(skin?.key ?? `${TEAMS[this.side]}-${pose}`, skin?.frame ?? frame)
       .setPosition(feet.x, feet.y - bounce)
       .setScale(scale * facing, scale)
       .setDepth(depthOf(z));

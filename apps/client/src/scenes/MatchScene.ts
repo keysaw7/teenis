@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { BALL, createGame } from "@jeumaza/shared";
+import { BALL, canLift, createGame } from "@jeumaza/shared";
 import type { GameEvent, GameState, Side } from "@jeumaza/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { Controls } from "../input/Controls.ts";
@@ -104,6 +104,7 @@ export class MatchScene extends Phaser.Scene {
     this.ballAngle += (b.vx / BALL.radius) * delta * 0.35;
     this.ball.update(mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t), this.ballAngle);
     this.marker.update(current);
+    this.controls.showLift(canLift(current, this.match.mySide));
     this.hud.update(official);
   }
 
@@ -112,9 +113,14 @@ export class MatchScene extends Phaser.Scene {
     switch (event.type) {
       case "kick": {
         this.players[event.side].showKickContact();
-        if (event.head) this.effects.head(event.x, event.y, event.z);
-        else this.effects.kick(event.x, event.y, event.z, event.smash);
-        if (event.smash) this.cameras.main.shake(160, 0.006);
+        this.effects.shot(event.shot, event.x, event.y, event.z);
+        if (event.shot === "smash") this.cameras.main.shake(160, 0.006);
+        if (event.shot === "bicycle") this.cameras.main.shake(260, 0.011);
+        break;
+      }
+      case "lift": {
+        this.players[event.side].showKickContact();
+        this.effects.shot("lift", event.x, event.y, event.z);
         break;
       }
       case "bounce": {

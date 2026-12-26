@@ -54,6 +54,5 @@ export class InputQueue {
     if (!first) return;
     first.jump ||= skipped.some((input) => input.jump);
     first.kick ||= skipped.some((input) => input.kick);
-    first.head ||= skipped.some((input) => input.head);
   }
 }

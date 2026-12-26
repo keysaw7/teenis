@@ -8,6 +8,7 @@ const REASONS: Record<PointReason, string> = {
   doubleBounce: "Deux rebonds",
   out: "Dehors",
   net: "Dans le filet",
+  lift: "Levée non renvoyée",
 };
 
 export class Hud {

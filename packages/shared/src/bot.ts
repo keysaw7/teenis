@@ -1,6 +1,6 @@
-import { BALL, COURT, KICK } from "./config.ts";
+import { BALL, COURT, KICK, LIFT } from "./config.ts";
 import {
-  attackDir, ballGravity, isInCourt, isInReach, otherSide, timeToHeight,
+  attackDir, ballGravity, canLift, isInCourt, otherSide, shotFor, timeToHeight,
 } from "./simulation.ts";
 import type { GameState, PlayerInput, Side } from "./types.ts";
 
@@ -13,6 +13,8 @@ const BOT = {
   error: 105,
   smashChance: 0.35,
   headChance: 0.3,
+  /** Chance de lever le ballon pour tenter une retournée. */
+  liftChance: 0.15,
 } as const;
 
 /** Nombre entre 0 et 1, stable pendant toute une frappe : le bot n'hésite pas. */
@@ -64,7 +66,7 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     const dz = z - me.z;
     const gap = Math.sqrt(dx * dx + dz * dz);
     const speed = gap < 12 ? 0 : Math.min(1, gap / 60) * BOT.speed;
-    return { moveX: gap && (dx / gap) * speed, moveZ: gap && (dz / gap) * speed, jump, kick, head: false };
+    return { moveX: gap && (dx / gap) * speed, moveZ: gap && (dz / gap) * speed, jump, kick };
   };
 
   // Vise loin de l'adversaire en largeur, avec des surprises.
@@ -74,7 +76,6 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     moveZ: (noise(state, side, 4) < 0.7 ? away : -away) * (0.2 + 0.6 * noise(state, side, 5)),
     jump: false,
     kick: true,
-    head: false,
   };
 
   if (state.phase === "serve" && state.server === side) {
@@ -85,6 +86,18 @@ export function botInput(state: GameState, side: Side): PlayerInput {
   const homeX = -dir * COURT.halfLength * (isAttacking ? 0.5 : 0.8);
   if (state.phase !== "rally" || state.hitter === side) return goTo(homeX, 0);
   if (state.sinceKick < BOT.reaction) return goTo(me.x, me.z);
+
+  if (state.isLifted) {
+    const gravity = ballGravity(state.rally);
+    const time = timeToHeight(ball, LIFT.catchHeight, gravity) ?? 0;
+    const moving = goTo(ball.x + ball.vx * time - dir * 15, ball.z + ball.vz * time);
+    const shot = me.kickHeld ? null : shotFor(state, side);
+    if (me.y > 0) return shot === "bicycle" && ball.vy < 0 ? aim : moving;
+    if (ball.vy > 0) return moving;
+    // Trop tard pour sauter : il renvoie de la tête ou du pied.
+    if (ball.y < LIFT.catchHeight - 30) return shot ? aim : moving;
+    return { ...moving, jump: time < 0.2 && !me.jumpHeld };
+  }
 
   // S'il est déjà assez près, il prend le ballon en l'air au lieu d'attendre le rebond.
   const nearby = (height: number) => {
@@ -101,16 +114,17 @@ export function botInput(state: GameState, side: Side): PlayerInput {
   const errorX = (noise(state, side, 2) - 0.5) * 2 * BOT.error;
   const errorZ = (noise(state, side, 3) - 0.5) * 2 * BOT.error;
   const moving = goTo(target.x - dir * 30 + errorX, target.z + errorZ);
-  const isAbove = ball.y < 290 && Math.abs(ball.x - me.x) < 120 && Math.abs(ball.z - me.z) < 90;
+  const isAbove = ball.y < 290 && ball.y > LIFT.maxHeight && Math.abs(ball.x - me.x) < 120 && Math.abs(ball.z - me.z) < 90;
   if (smashSpot && isAbove && me.y === 0) return { ...moving, jump: !me.jumpHeld };
-  if (headSpot && ball.vy < 0 && !me.headHeld && isInReach(state, side, true)) {
-    return { ...aim, kick: false, head: true };
-  }
-  if (!isInReach(state, side) || me.kickHeld) return moving;
+  const shot = me.kickHeld ? null : shotFor(state, side);
+  if (!shot) return moving;
+  if (headSpot && ball.vy < 0 && shot === "head") return aim;
 
   if (me.y > 0) return ball.y >= KICK.smashHeight ? aim : moving;
   // Au sol, attend que le ballon redescende ou soit sur le point de s'éloigner.
   const isLeaving = (me.x - ball.x) * dir > 40;
   const isComingDown = ball.vy < 0 && ball.y < 130;
-  return isComingDown || isLeaving ? aim : moving;
+  if (!isComingDown && !isLeaving) return moving;
+  const wantsLift = noise(state, side, 8) < BOT.liftChance && canLift(state, side) && !me.jumpHeld;
+  return wantsLift ? { ...goTo(me.x, me.z), jump: true } : aim;
 }

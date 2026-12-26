@@ -6,10 +6,14 @@ export interface PlayerInput {
   moveX: number;
   /** Positif vers le spectateur (bas de l'écran). */
   moveZ: number;
+  /** Saute, ou lève le ballon s'il est bas et à portée. */
   jump: boolean;
+  /** Frappe : la situation décide du geste. */
   kick: boolean;
-  head: boolean;
 }
+
+/** bicycle : retournée, réservée à un ballon qu'on a levé soi-même. */
+export type Shot = "kick" | "head" | "smash" | "bicycle";
 
 export interface PlayerState {
   /** Position des pieds. */
@@ -19,14 +23,13 @@ export interface PlayerState {
   vx: number;
   vy: number;
   vz: number;
-  /** Temps restant pendant lequel la frappe, du pied ou de la tête, peut toucher. */
+  /** Temps restant pendant lequel la frappe peut toucher. */
   kickActive: number;
   kickCooldown: number;
   jumpHeld: boolean;
   kickHeld: boolean;
-  headHeld: boolean;
-  /** La dernière frappe est un coup de tête. */
-  isHeading: boolean;
+  /** Dernier geste commencé, pour l'animation. */
+  gesture: Shot | "lift";
 }
 
 export interface BallState {
@@ -41,7 +44,7 @@ export interface BallState {
 export type Phase = "serve" | "rally" | "point" | "finished";
 
 /** Pourquoi le point est terminé. */
-export type PointReason = "doubleBounce" | "out" | "net";
+export type PointReason = "doubleBounce" | "out" | "net" | "lift";
 
 /** Données simples uniquement : l'état doit pouvoir être copié et envoyé sur le réseau. */
 export interface GameState {
@@ -60,13 +63,16 @@ export interface GameState {
   hitter: Side;
   /** Le ballon a déjà rebondi une fois dans le camp du receveur. */
   hasBounced: boolean;
+  /** Le receveur a levé le ballon : il doit le renvoyer avant qu'il touche le sol. */
+  isLifted: boolean;
   /** Frappes depuis le service, celui-ci compris. */
   rally: number;
   sinceKick: number;
 }
 
 export type GameEvent =
-  | { type: "kick"; side: Side; smash: boolean; head: boolean; x: number; y: number; z: number }
+  | { type: "kick"; side: Side; shot: Shot; x: number; y: number; z: number }
+  | { type: "lift"; side: Side; x: number; y: number; z: number }
   | { type: "bounce"; x: number; z: number; speed: number }
   | { type: "net" }
   | { type: "point"; side: Side; reason: PointReason }

@@ -70,6 +70,24 @@ export const HEAD = {
   stretch: 0.5,
 } as const;
 
+/** Levée : on se fait une passe à soi-même pour préparer une retournée. */
+export const LIFT = {
+  /** Au-dessus de cette hauteur, le bouton fait sauter. */
+  maxHeight: 135,
+  /** Sommet de la levée. */
+  apex: 410,
+  /** Hauteur à laquelle le ballon retombe sur le point visé. */
+  catchHeight: 290,
+  /** Décalage du point visé quand le stick est à fond. */
+  drift: 170,
+} as const;
+
+/** Retournée : le coup le plus puissant. */
+export const BICYCLE = {
+  speed: 1750,
+  stretch: 0.5,
+} as const;
+
 export const RULES = {
   pointsToWin: 7,
   lead: 2,

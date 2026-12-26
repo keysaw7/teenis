@@ -1,9 +1,9 @@
-import { BALL, COURT, DT, HEAD, KICK, PLAYER, RULES } from "./config.ts";
+import { BALL, BICYCLE, COURT, DT, HEAD, KICK, LIFT, PLAYER, RULES } from "./config.ts";
 import type {
-  BallState, GameEvent, GameState, PlayerInput, PlayerState, PointReason, Side,
+  BallState, GameEvent, GameState, PlayerInput, PlayerState, PointReason, Shot, Side,
 } from "./types.ts";
 
-export const NO_INPUT: PlayerInput = { moveX: 0, moveZ: 0, jump: false, kick: false, head: false };
+export const NO_INPUT: PlayerInput = { moveX: 0, moveZ: 0, jump: false, kick: false };
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const approach = (v: number, target: number, step: number) =>
@@ -25,7 +25,7 @@ function createPlayer(side: Side): PlayerState {
     x: -attackDir(side) * PLAYER.spawnX, y: 0, z: 0,
     vx: 0, vy: 0, vz: 0,
     kickActive: 0, kickCooldown: 0, jumpHeld: false, kickHeld: false,
-    headHeld: false, isHeading: false,
+    gesture: "kick",
   };
 }
 
@@ -43,6 +43,7 @@ export function createGame(server: Side = 0): GameState {
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },
     hitter: server,
     hasBounced: false,
+    isLifted: false,
     rally: 0,
     sinceKick: 0,
   };
@@ -58,6 +59,7 @@ function startServe(state: GameState, server: Side): void {
   state.players[server].x = -attackDir(server) * (COURT.halfLength + 30);
   state.hitter = server;
   state.hasBounced = false;
+  state.isLifted = false;
   state.rally = 0;
   state.sinceKick = 0;
   holdBall(state);
@@ -98,17 +100,27 @@ export function step(state: GameState, inputs: readonly [PlayerInput, PlayerInpu
 
   for (const side of [0, 1] as const) {
     const isServing = state.phase === "serve" && state.server === side;
-    movePlayer(state.players[side], inputs[side], side, isServing);
+    const p = state.players[side];
+    const input = inputs[side];
+    const lifts = input.jump && !p.jumpHeld && canLift(state, side);
+    const swings = input.kick && !p.kickHeld && p.kickCooldown === 0;
+    movePlayer(p, input, side, isServing, lifts);
+    if (lifts) {
+      liftBall(state, side, input, events);
+    } else if (swings) {
+      p.kickActive = KICK.activeTime;
+      p.kickCooldown = KICK.cooldown;
+      p.gesture = shotFor(state, side) ?? missedShot(state, side);
+    }
   }
 
   if (state.phase === "serve") {
     holdBall(state);
     const isReady = state.phaseTime >= RULES.serveDelay;
-    const server = state.players[state.server];
-    const wantsServe = server.kickActive > 0 && !server.isHeading;
+    const wantsServe = state.players[state.server].kickActive > 0;
     if ((isReady && wantsServe) || state.phaseTime >= RULES.serveLimit) {
       state.phase = "rally";
-      kickBall(state, state.server, inputs[state.server], events);
+      kickBall(state, state.server, inputs[state.server], "kick", events);
     }
     return events;
   }
@@ -121,33 +133,26 @@ export function step(state: GameState, inputs: readonly [PlayerInput, PlayerInpu
   }
 
   const receiver = otherSide(state.hitter);
-  if (state.players[receiver].kickActive > 0 && isInReach(state, receiver, state.players[receiver].isHeading)) {
-    kickBall(state, receiver, inputs[receiver], events);
-  }
+  const shot = state.players[receiver].kickActive > 0 ? shotFor(state, receiver) : null;
+  if (shot) kickBall(state, receiver, inputs[receiver], shot, events);
   return events;
 }
 
-function movePlayer(p: PlayerState, input: PlayerInput, side: Side, isServing: boolean): void {
+function movePlayer(
+  p: PlayerState, input: PlayerInput, side: Side, isServing: boolean, isLifting: boolean,
+): void {
   const isGrounded = p.y === 0;
   const move = clampMove(input.moveX, input.moveZ);
   const accel = (isGrounded ? PLAYER.groundAccel : PLAYER.airAccel) * DT;
   p.vx = approach(p.vx, isServing ? 0 : move.x * PLAYER.runSpeed, accel);
   p.vz = approach(p.vz, move.z * PLAYER.runSpeed, accel);
 
-  if (input.jump && !p.jumpHeld && isGrounded && !isServing) p.vy = PLAYER.jumpSpeed;
+  if (input.jump && !p.jumpHeld && isGrounded && !isServing && !isLifting) p.vy = PLAYER.jumpSpeed;
   p.jumpHeld = input.jump;
 
   p.kickActive = Math.max(0, p.kickActive - DT);
   p.kickCooldown = Math.max(0, p.kickCooldown - DT);
-  const wantsKick = input.kick && !p.kickHeld;
-  const wantsHead = input.head && !p.headHeld && !isServing;
-  if ((wantsKick || wantsHead) && p.kickCooldown === 0) {
-    p.kickActive = KICK.activeTime;
-    p.kickCooldown = KICK.cooldown;
-    p.isHeading = !wantsKick;
-  }
   p.kickHeld = input.kick;
-  p.headHeld = input.head;
 
   p.vy -= PLAYER.gravity * DT;
   p.x += p.vx * DT;
@@ -172,8 +177,8 @@ function movePlayer(p: PlayerState, input: PlayerInput, side: Side, isServing: b
   }
 }
 
-/** Le ballon est-il à portée du pied, ou de la tête si `isHeading` ? */
-export function isInReach(state: GameState, side: Side, isHeading = false): boolean {
+/** Le ballon est-il à portée du pied, ou de la tête ? */
+function isInReach(state: GameState, side: Side, isHeading: boolean): boolean {
   const { ball } = state;
   const p = state.players[side];
   const dir = attackDir(side);
@@ -188,17 +193,61 @@ export function isInReach(state: GameState, side: Side, isHeading = false): bool
   return distance <= KICK.reach && height > -BALL.radius && height <= KICK.reachHeight;
 }
 
-function kickBall(state: GameState, side: Side, input: PlayerInput, events: GameEvent[]): void {
+/** Le geste qui toucherait le ballon maintenant, ou null s'il est hors de portée. */
+export function shotFor(state: GameState, side: Side): Shot | null {
+  const isGrounded = state.players[side].y === 0;
+  if (isGrounded && isInReach(state, side, true)) return "head";
+  if (!isInReach(state, side, false)) return null;
+  if (isGrounded || state.ball.y < KICK.smashHeight) return "kick";
+  return state.isLifted ? "bicycle" : "smash";
+}
+
+/** Geste montré quand la frappe part avant que le ballon soit à portée. */
+function missedShot(state: GameState, side: Side): Shot {
+  if (state.players[side].y === 0) return "kick";
+  return state.isLifted && state.hitter !== side ? "bicycle" : "smash";
+}
+
+/** Une seule levée par échange de son côté, les pieds au sol et sur un ballon bas. */
+export function canLift(state: GameState, side: Side): boolean {
+  return state.phase === "rally" && state.hitter !== side && !state.isLifted &&
+    state.players[side].y === 0 && state.ball.y <= LIFT.maxHeight && isInReach(state, side, false);
+}
+
+/** Envoie le ballon en cloche au-dessus du joueur, décalé dans la direction du stick. */
+function liftBall(state: GameState, side: Side, input: PlayerInput, events: GameEvent[]): void {
+  const { ball } = state;
+  const p = state.players[side];
+  const dir = attackDir(side);
+  const move = clampMove(input.moveX, input.moveZ);
+  const depth = clamp(-(p.x + move.x * LIFT.drift) * dir, PLAYER.netGap + 30, COURT.halfLength + 40);
+  const targetZ = clamp(p.z + move.z * LIFT.drift, -COURT.halfWidth, COURT.halfWidth);
+
+  const gravity = ballGravity(state.rally);
+  events.push({ type: "lift", side, x: ball.x, y: ball.y, z: ball.z });
+  ball.vy = Math.sqrt(2 * gravity * (LIFT.apex - ball.y));
+  const time = timeToHeight(ball, LIFT.catchHeight, gravity) ?? 1;
+  ball.vx = (-depth * dir - ball.x) / time;
+  ball.vz = (targetZ - ball.z) / time;
+  state.isLifted = true;
+  p.gesture = "lift";
+  p.kickActive = 0;
+  p.kickCooldown = KICK.cooldown;
+}
+
+function kickBall(
+  state: GameState, side: Side, input: PlayerInput, shot: Shot, events: GameEvent[],
+): void {
   const { ball } = state;
   const p = state.players[side];
   const dir = attackDir(side);
   const isServe = state.rally === 0;
-  const head = !isServe && p.isHeading;
-  const smash = !head && p.y > 0 && ball.y >= KICK.smashHeight;
 
   p.kickActive = 0;
+  p.gesture = shot;
   state.hitter = side;
   state.hasBounced = false;
+  state.isLifted = false;
   state.sinceKick = 0;
   state.rally++;
   const gravity = ballGravity(state.rally);
@@ -207,17 +256,19 @@ function kickBall(state: GameState, side: Side, input: PlayerInput, events: Game
   const move = clampMove(input.moveX, input.moveZ);
   const aim = move.x * dir;
   const depth = aim >= 0 ? 0.66 + aim * 0.24 : 0.66 + aim * 0.34;
-  const stretch = isServe ? 0 : (ball.z - p.z) * (head ? HEAD : KICK).stretch;
+  const { stretch: drift } = shot === "head" ? HEAD : shot === "bicycle" ? BICYCLE : KICK;
+  const stretch = isServe ? 0 : (ball.z - p.z) * drift;
   const targetX = dir * depth * COURT.halfLength;
   const targetZ = move.z * 0.8 * COURT.halfWidth + stretch;
 
-  const time = smash
-    ? smashTime(ball, targetX, targetZ, gravity)
-    : loftTime(ball, targetX, gravity, head ? HEAD.loft : KICK.loft);
+  const speed = shot === "bicycle" ? BICYCLE.speed : shot === "smash" ? KICK.smashSpeed : null;
+  const time = speed
+    ? smashTime(ball, targetX, targetZ, gravity, speed)
+    : loftTime(ball, targetX, gravity, shot === "head" ? HEAD.loft : KICK.loft);
   ball.vx = (targetX - ball.x) / time;
   ball.vz = (targetZ - ball.z) / time;
   ball.vy = riseFor(ball, time, gravity);
-  events.push({ type: "kick", side, smash, head, x: ball.x, y: ball.y, z: ball.z });
+  events.push({ type: "kick", side, shot, x: ball.x, y: ball.y, z: ball.z });
 }
 
 /** Vitesse verticale pour toucher le sol dans exactement `time` secondes. */
@@ -239,8 +290,10 @@ function loftTime(ball: BallState, targetX: number, gravity: number, loft: numbe
   return time;
 }
 
-function smashTime(ball: BallState, targetX: number, targetZ: number, gravity: number): number {
-  let time = length(targetX - ball.x, targetZ - ball.z) / KICK.smashSpeed;
+function smashTime(
+  ball: BallState, targetX: number, targetZ: number, gravity: number, speed: number,
+): number {
+  let time = length(targetX - ball.x, targetZ - ball.z) / speed;
   // Trop tendu, il finirait dans le filet : on ralentit jusqu'à ce qu'il passe.
   for (let i = 0; i < 40 && !clearsNet(ball, targetX, time, gravity); i++) time *= 1.05;
   return time;
@@ -281,7 +334,8 @@ function moveBall(state: GameState, events: GameEvent[]): void {
 function judgeBounce(state: GameState, events: GameEvent[]): void {
   const { ball, hitter } = state;
   const receiver = otherSide(hitter);
-  if (state.hasBounced) endPoint(state, hitter, "doubleBounce", events);
+  if (state.isLifted) endPoint(state, hitter, "lift", events);
+  else if (state.hasBounced) endPoint(state, hitter, "doubleBounce", events);
   else if (ball.x * attackDir(hitter) < 0) endPoint(state, receiver, "net", events);
   else if (!isInCourt(ball.x, ball.z)) endPoint(state, receiver, "out", events);
   else state.hasBounced = true;

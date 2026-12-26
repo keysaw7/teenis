@@ -15,9 +15,14 @@ export const SKIN_FRAME_SIZE = 240;
 const FRAME = { frameWidth: SKIN_FRAME_SIZE, frameHeight: SKIN_FRAME_SIZE };
 
 // Les planches alternatives rassemblent toutes les poses, par lignes de six cases.
-export const SKIN_POSE_START = {
+const SKIN_POSE_START = {
   idle: 0, run: 4, kick: 12, smash: 16, head: 20, win: 24, moods: 28,
 } as const;
+/** La levée et la retournée sont dans une seconde planche, par lignes de quatre cases. */
+const SKIN_MOVE_START = { lift: 0, bicycle: 4 } as const;
+
+export type Pose = keyof typeof SKIN_POSE_START | keyof typeof SKIN_MOVE_START;
+export const POSES = [...Object.keys(SKIN_POSE_START), ...Object.keys(SKIN_MOVE_START)] as Pose[];
 
 function readSkins(): [Skin, Skin] {
   try {
@@ -47,26 +52,40 @@ export function equipSkin(side: Side, skin: Skin): void {
 
 const textureKey = (side: Side, skin: string) => `skin-${TEAMS[side]}-${skin}`;
 
-/** Planche de cette tenue, ou null pour la tenue classique et les noms inconnus. */
-export function skinTexture(side: Side, skin: string): string | null {
-  const isKnown = skin !== "classic" && SKINS.some(({ id }) => id === skin);
-  return isKnown ? textureKey(side, skin) : null;
+const movesKey = (side: Side, skin: string) => `${textureKey(side, skin)}-moves`;
+const hasSheets = (skin: string) => skin !== "classic" && SKINS.some(({ id }) => id === skin);
+
+/** Image de cette pose, ou null pour la tenue classique, inconnue ou pas encore chargée. */
+export function skinFrame(
+  scene: Phaser.Scene, side: Side, skin: string, pose: Pose, frame: number,
+): { key: string; frame: number } | null {
+  const key = textureKey(side, skin);
+  const moves = movesKey(side, skin);
+  if (!hasSheets(skin) || !scene.textures.exists(key) || !scene.textures.exists(moves)) return null;
+  return pose === "lift" || pose === "bicycle"
+    ? { key: moves, frame: SKIN_MOVE_START[pose] + frame }
+    : { key, frame: SKIN_POSE_START[pose] + frame };
 }
 
-/** Charge la planche si besoin. En dehors d'un `preload`, il faut lancer le chargement. */
+/** Charge les deux planches si besoin. En dehors d'un `preload`, il faut lancer le chargement. */
 export function loadSkin(scene: Phaser.Scene, side: Side, skin: string): void {
-  const key = skinTexture(side, skin);
-  if (!key || scene.textures.exists(key)) return;
-  scene.load.spritesheet(key, `sprites/skins/${TEAMS[side]}-${skin}.webp`, FRAME);
+  if (!hasSheets(skin)) return;
+  const file = `sprites/skins/${TEAMS[side]}-${skin}`;
+  const key = textureKey(side, skin);
+  const moves = movesKey(side, skin);
+  if (!scene.textures.exists(key)) scene.load.spritesheet(key, `${file}.webp`, FRAME);
+  if (!scene.textures.exists(moves)) scene.load.spritesheet(moves, `${file}-moves.webp`, FRAME);
 }
 
 export function preloadEquippedSkins(scene: Phaser.Scene): void {
   for (const side of [0, 1] as const) {
     loadSkin(scene, side, equipped[side]);
     for (const { id } of SKINS) {
-      const key = textureKey(side, id);
+      if (id === equipped[side]) continue;
       // Le menu recrée ses joueurs après le chargement. Libère les tenues retirées.
-      if (id !== equipped[side] && scene.textures.exists(key)) scene.textures.remove(key);
+      for (const key of [textureKey(side, id), movesKey(side, id)]) {
+        if (scene.textures.exists(key)) scene.textures.remove(key);
+      }
     }
   }
 }

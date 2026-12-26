@@ -1,4 +1,4 @@
-# Jeumaza
+# Teenis
 
 Tennis-ballon 1v1 pour téléphone, sur un court vu en 3D inclinée.
 Jouer : https://teenis.vercel.app (chaque push sur `main` met le site à jour).
@@ -26,7 +26,7 @@ ouvre l'adresse « Network » affichée dans le terminal.
 | `npm run typecheck` | Vérification TypeScript |
 | `npm run build` | Version de production dans `apps/client/dist` |
 
-Clavier : flèches ou ZQSD pour bouger et viser, espace pour sauter, X pour frapper, C pour la tête.
+Clavier : flèches ou ZQSD pour bouger et viser, espace pour sauter ou lever un ballon bas, X pour frapper.
 
 ## Structure
 

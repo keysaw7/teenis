@@ -1,31 +1,38 @@
 import type * as Phaser from "phaser";
-import type { GameState } from "@jeumaza/shared";
+import type { GameState, Shot } from "@jeumaza/shared";
 import { depthOf, project } from "./projection.ts";
+
+/** Planche, ligne, taille et durée en ms. */
+const IMPACTS: Record<Shot | "lift", readonly [string, number, number, number]> = {
+  kick: ["fx", 0, 0.74, 175],
+  head: ["fx-head", 0, 0.74, 175],
+  smash: ["fx", 1, 1.15, 175],
+  bicycle: ["fx-bicycle", 0, 1.2, 260],
+  lift: ["fx", 0, 0.5, 150],
+};
 
 export class Effects {
   private readonly dustDelay = [0, 0] as [number, number];
 
   static preload(scene: Phaser.Scene): void {
-    for (const key of ["fx", "fx-head"]) {
+    for (const key of ["fx", "fx-head", "fx-bicycle"]) {
       scene.load.spritesheet(key, `sprites/${key}.webp`, { frameWidth: 192, frameHeight: 192 });
     }
   }
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  kick(x: number, y: number, z: number, smash: boolean): void {
+  shot(shot: Shot | "lift", x: number, y: number, z: number): void {
     const p = project(x, y, z);
-    this.flash(smash ? 1 : 0, p.x, p.y, p.scale * (smash ? 1.15 : 0.74), depthOf(z) + 0.25, 175);
-  }
-
-  head(x: number, y: number, z: number): void {
-    const p = project(x, y, z);
-    this.flash(0, p.x, p.y, p.scale * 0.74, depthOf(z) + 0.25, 175, "fx-head");
+    const [sheet, row, scale, duration] = IMPACTS[shot];
+    // Derrière le joueur pour la retournée : la jambe tendue doit rester visible.
+    const depth = depthOf(z) + (shot === "bicycle" ? -0.25 : 0.25);
+    this.flash(row, p.x, p.y, p.scale * scale, depth, duration, sheet);
   }
 
   bounce(x: number, z: number): void {
     const p = project(x, 0, z);
-    this.flash(2, p.x, p.y - 7, p.scale * 0.63, 5, 170);
+    this.flash(2, p.x, p.y - 7, p.scale * 0.63, 5, 170, "fx");
   }
 
   run(state: GameState, delta: number): void {
@@ -35,13 +42,13 @@ export class Effects {
       const speed = Math.hypot(p.vx, p.vz);
       if (p.y > 1 || speed < 250 || this.dustDelay[side] > 0) continue;
       const at = project(p.x - 26 * p.vx / speed, 0, p.z - 26 * p.vz / speed);
-      this.flash(3, at.x, at.y - 12, 0.47 * at.scale, 5, 195);
+      this.flash(3, at.x, at.y - 12, 0.47 * at.scale, 5, 195, "fx");
       this.dustDelay[side] = 0.16;
     }
   }
 
   private flash(
-    row: number, x: number, y: number, scale: number, depth: number, duration: number, sheet = "fx",
+    row: number, x: number, y: number, scale: number, depth: number, duration: number, sheet: string,
   ): void {
     const start = row * 4;
     const sprite = this.scene.add.image(x, y, sheet, start).setScale(scale).setDepth(depth);

@@ -122,10 +122,10 @@ export class OnlineMatch implements Match {
   private report(event: GameEvent, tick: number, isOfficial: boolean): void {
     // Tout ce qui dépend de l'adversaire attend le serveur : lui seul en est sûr.
     const isMine =
-      (event.type === "kick" && event.side === this.mySide) ||
+      ((event.type === "kick" || event.type === "lift") && event.side === this.mySide) ||
       (event.type === "bounce" && event.x * attackDir(this.mySide) < 0);
     if (!isOfficial && !isMine) return;
-    const key = event.type === "kick" ? `kick${event.side}` : event.type;
+    const key = "side" in event ? `${event.type}${event.side}` : event.type;
     if (this.seen.some((e) => e.key === key && Math.abs(e.tick - tick) <= SAME_EVENT_TICKS)) return;
     this.seen = [...this.seen.slice(-20), { key, tick }];
     // Au retour d'un autre onglet, on ne rejoue pas tous les sons manqués.

@@ -18,11 +18,10 @@ export class Controls {
   private readonly knob: Phaser.GameObjects.Image;
   private readonly jump: TouchButton;
   private readonly kick: TouchButton;
-  private readonly head: TouchButton;
   private readonly keys: Record<string, Phaser.Input.Keyboard.Key> | undefined;
 
   static preload(scene: Phaser.Scene): void {
-    for (const key of ["stick", "knob", "saut", "chaussure", "jump", "shoot", "head", "tete"]) {
+    for (const key of ["stick", "knob", "saut", "chaussure", "jump", "shoot", "lever"]) {
       scene.load.image(key, `sprites/${key}.webp`);
     }
   }
@@ -32,19 +31,17 @@ export class Controls {
     this.knob = scene.add.image(0, 0, "knob").setDisplaySize(84, 84).setDepth(451);
     this.jump = new TouchButton(scene, 74, "jump", "saut");
     this.kick = new TouchButton(scene, 88, "shoot", "chaussure");
-    this.head = new TouchButton(scene, 72, "head", "tete");
 
     onScreen(scene, ({ left, right, bottom }) => {
       this.home.x = left + 175;
       this.home.y = bottom - 108;
       this.jump.moveTo(right - 345, bottom - 96);
       this.kick.moveTo(right - 155, bottom - 116);
-      this.head.moveTo(right - 165, bottom - 296);
       this.resetStick();
     });
 
     this.keys = scene.input.keyboard?.addKeys(
-      "LEFT,RIGHT,UP,DOWN,A,Q,D,W,Z,S,SPACE,X,K,SHIFT,C,J",
+      "LEFT,RIGHT,UP,DOWN,A,Q,D,W,Z,S,SPACE,X,K,SHIFT",
     ) as Record<string, Phaser.Input.Keyboard.Key> | undefined;
 
     scene.input.on("pointerdown", this.onDown, this);
@@ -62,7 +59,11 @@ export class Controls {
     this.knob.setVisible(false);
     this.jump.hide();
     this.kick.hide();
-    this.head.hide();
+  }
+
+  /** Le bouton de saut montre quand il va lever le ballon. */
+  showLift(isLift: boolean): void {
+    this.jump.setGlyph(isLift ? "lever" : "saut");
   }
 
   read(): PlayerInput {
@@ -75,7 +76,6 @@ export class Controls {
       moveZ: hasKeys ? keyZ : this.stick.z,
       jump: this.jump.read() || down("SPACE"),
       kick: this.kick.read() || down("X", "K", "SHIFT"),
-      head: this.head.read() || down("C", "J"),
     };
   }
 
@@ -97,7 +97,7 @@ export class Controls {
       return;
     }
     // Zones tactiles plus larges que les boutons ; le plus proche gagne.
-    const nearest = [this.jump, this.kick, this.head]
+    const nearest = [this.jump, this.kick]
       .map((button) => ({ button, distance: button.distance(point) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (nearest && nearest.distance < 90) nearest.button.press(pointer.id);
@@ -121,7 +121,6 @@ export class Controls {
   private onUp(pointer: Phaser.Input.Pointer): void {
     this.jump.release(pointer.id);
     this.kick.release(pointer.id);
-    this.head.release(pointer.id);
     if (pointer.id === this.stickPointer) this.resetStick();
   }
 
@@ -129,7 +128,6 @@ export class Controls {
   private release(): void {
     this.jump.reset();
     this.kick.reset();
-    this.head.reset();
     this.resetStick();
   }
 
@@ -147,6 +145,7 @@ class TouchButton {
   private isPending = false;
   private pressedAt = 0;
   private readonly button: Phaser.GameObjects.Container;
+  private readonly icon: Phaser.GameObjects.Image;
 
   constructor(
     scene: Phaser.Scene,
@@ -156,12 +155,16 @@ class TouchButton {
   ) {
     const diameter = radius * 2.12;
     const bg = scene.add.image(0, 0, texture).setDisplaySize(diameter, diameter);
-    const icon = scene.add.image(0, -3, glyph);
-    this.button = scene.add.container(0, 0, [bg, icon]).setDepth(450);
+    this.icon = scene.add.image(0, -3, glyph);
+    this.button = scene.add.container(0, 0, [bg, this.icon]).setDepth(450);
   }
 
   hide(): void {
     this.button.setVisible(false);
+  }
+
+  setGlyph(glyph: string): void {
+    this.icon.setTexture(glyph);
   }
 
   /** État du bouton pour cette image. */

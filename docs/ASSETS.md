@@ -25,10 +25,12 @@ deuxième image. L’armé peut occuper les 35 premières millisecondes d’une 
 Les ombres et la cible restent projetées sur le sol en temps réel.
 
 Le coup de tête (`*-head.webp`, `fx-head.webp` et ses sons) est décrit dans
-[ASSETS-TETE.md](ASSETS-TETE.md).
+[ASSETS-TETE.md](ASSETS-TETE.md). La levée et la retournée sont décrites dans
+[ASSETS-RETOURNEE.md](ASSETS-RETOURNEE.md).
 
 Les tenues sont dans `sprites/skins/` : `<équipe>-<tenue>.webp`, 1440 × 1440, cases de 240 × 240,
-six par ligne, poses dans l'ordre de `SKIN_POSE_START` (`view/skins.ts`). `<équipe>-apercus.webp`
+six par ligne, poses dans l'ordre de `SKIN_POSE_START` (`view/skins.ts`). `<équipe>-<tenue>-moves.webp`
+ajoute la levée et la retournée. `<équipe>-apercus.webp`
 contient les vignettes du vestiaire, dans l'ordre de `SKINS`.
 
 ## Décor, interface et effets
@@ -42,8 +44,7 @@ contient les vignettes du vestiaire, dans l'ordre de `SKINS`.
 | `btn-play`, `btn-friends`, `btn-skins` | Boutons, 664 × 172. Libellés français dynamiques |
 | `score` | Panneau de score, 364 × 148 |
 | `stick`, `knob`, `jump`, `shoot`, `audio` | Joystick et fonds de boutons, 200 × 200 |
-| `head` | Fond du bouton de tête, 200 × 200 |
-| `saut`, `chaussure`, `tete`, `son`, `muet` | Pictogrammes blancs, 108 × 74 |
+| `saut`, `chaussure`, `lever`, `son`, `muet` | Pictogrammes blancs, 108 × 74 |
 | `fx` | 768 × 768. Quatre images de 192 × 192 par ligne pour la frappe, le smash, le rebond et la poussière |
 
 Le court, le filet, les commandes, les boutons, le panneau et les effets ont été dessinés sur
