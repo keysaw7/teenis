@@ -2,7 +2,7 @@
 
 Un tennis-ballon 1v1 nerveux, compris en deux secondes et jouable avec un ami via un lien.
 
-- Court de tennis rectangulaire vu en 3D inclinée, téléphone à l'horizontale, un joueur de chaque côté du filet.
+- Court de tennis rectangulaire vu en 3D inclinée, jeu à l'horizontale quel que soit le sens du téléphone, un joueur de chaque côté du filet.
 - On se déplace dans les deux sens, on saute et on frappe du pied ou de la tête. Pas de jetpack ni de boost.
 - Persos adultes et élancés, style dessin animé des images de `docs/references/`
   (leurs proportions, le jetpack et la jauge ne sont plus d'actualité).

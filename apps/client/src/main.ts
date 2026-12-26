@@ -19,8 +19,8 @@ const game = new Phaser.Game({
   parent,
   backgroundColor: "#15144f",
   scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    // `fillScreen` règle la taille : Phaser se tromperait quand le jeu est tourné en CSS.
+    mode: Phaser.Scale.NONE,
     ...gameSize(parent.clientWidth, parent.clientHeight),
   },
   // Joystick, saut et tir en même temps, plus un doigt de marge.

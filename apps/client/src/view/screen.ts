@@ -28,11 +28,16 @@ export function gameSize(width: number, height: number): { width: number; height
 
 /** Garde le jeu à la taille de l'écran, y compris quand le téléphone tourne. */
 export function fillScreen(game: Phaser.Game, parent: HTMLElement): void {
-  new ResizeObserver(() => {
-    const { width, height } = gameSize(parent.clientWidth, parent.clientHeight);
-    game.scale.getParentBounds();
+  const fit = () => {
+    const { clientWidth, clientHeight } = parent;
+    if (!clientWidth || !clientHeight) return;
+    const { width, height } = gameSize(clientWidth, clientHeight);
     game.scale.setGameSize(width, height);
-  }).observe(parent);
+    game.scale.setZoom(Math.min(clientWidth / width, clientHeight / height));
+  };
+  new ResizeObserver(fit).observe(parent);
+  // Du portrait au paysage, le jeu peut garder sa taille : seule sa rotation change.
+  matchMedia("(orientation: portrait)").addEventListener("change", fit);
 }
 
 /** Place des éléments par rapport aux bords, maintenant et à chaque changement de taille. */
