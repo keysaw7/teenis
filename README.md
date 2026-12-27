@@ -26,6 +26,9 @@ ouvre l'adresse « Network » affichée dans le terminal.
 | `npm run typecheck` | Vérification TypeScript |
 | `npm run build` | Version de production dans `apps/client/dist` |
 
+Dans « Réglages », le joueur déplace et redimensionne le joystick et les boutons ; son choix reste sur son téléphone
+(places d'origine et limites dans `apps/client/src/input/layout.ts`).
+
 Clavier : flèches ou ZQSD pour bouger et viser, espace pour sauter ou lever un ballon bas, X pour frapper.
 
 ## Structure
