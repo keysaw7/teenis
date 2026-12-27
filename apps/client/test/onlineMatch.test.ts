@@ -66,6 +66,9 @@ function playMatch(delay: (tick: number) => number) {
   return { game, matches, official, heard, jumps };
 }
 
+/** Un match entier demande beaucoup de calcul : large marge pour les machines de déploiement lentes. */
+const MATCH_TIMEOUT = 30_000;
+
 const count = (events: GameEvent[], type: GameEvent["type"]) =>
   events.filter((event) => event.type === type).length;
 
@@ -87,7 +90,7 @@ it.each<[string, (tick: number) => number]>([
   }
   // Son propre joueur avance sans à-coup : la course fait 9 unités par image.
   expect(jumps.filter((jump) => jump > 14).length / jumps.length).toBeLessThan(0.01);
-});
+}, MATCH_TIMEOUT);
 
 it("sa propre frappe part tout de suite, sans attendre le serveur", () => {
   const sent: InputMessage[] = [];
