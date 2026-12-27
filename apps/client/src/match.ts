@@ -1,5 +1,5 @@
 import { DT, botInput, createGame, step } from "@jeumaza/shared";
-import type { GameEvent, GameState, PlayerInput, Side } from "@jeumaza/shared";
+import type { BotLevel, GameEvent, GameState, PlayerInput, Side } from "@jeumaza/shared";
 
 /**
  * Source d'un match, vue par l'affichage. LocalMatch joue contre le bot,
@@ -23,7 +23,7 @@ export class LocalMatch implements Match {
   current: GameState;
   private accumulator = 0;
 
-  constructor() {
+  constructor(private readonly level: BotLevel) {
     this.current = createGame();
     this.previous = structuredClone(this.current);
   }
@@ -43,7 +43,7 @@ export class LocalMatch implements Match {
     while (this.accumulator >= DT) {
       this.accumulator -= DT;
       this.previous = structuredClone(this.current);
-      events.push(...step(this.current, [input, botInput(this.current, 1)]));
+      events.push(...step(this.current, [input, botInput(this.current, 1, this.level)]));
     }
     return events;
   }

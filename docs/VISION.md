@@ -28,6 +28,11 @@ Un tennis-ballon 1v1 nerveux, compris en deux secondes et jouable avec un ami vi
 - Jusqu'à trois levées d'affilée, comme des jongles : on relève quand le ballon retombe aux jambes.
   Ensuite il faut renvoyer. Si le ballon levé touche le sol, le point est perdu.
 
+## Bot
+
+- Trois niveaux : facile, moyen et difficile, choisis avec le terrain. Réglages dans `packages/shared/src/bot.ts`.
+- Il suit les mêmes règles que le joueur : le niveau change sa vitesse, ses réflexes, sa précision et ses coups.
+
 ## Maps
 
 - L'hôte choisit le décor avant d'inviter, son ami joue dessus. Contre le bot, on choisit aussi.

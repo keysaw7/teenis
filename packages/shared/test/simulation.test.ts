@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BALL, COURT, NO_INPUT, PLAYER, RULES, TICK_RATE, botInput, createGame, isInCourt, parseInput, parseMap, parseSkin, step,
 } from "../src/index.ts";
-import type { GameEvent, GameState, PlayerInput } from "../src/index.ts";
+import type { GameEvent, GameState, PlayerInput, Side } from "../src/index.ts";
 
 const input = (over: Partial<PlayerInput> = {}): PlayerInput => ({ ...NO_INPUT, ...over });
 const idle: [PlayerInput, PlayerInput] = [NO_INPUT, NO_INPUT];
@@ -253,6 +253,17 @@ describe("bots", () => {
     const game = run();
     expect(game.phase).toBe("finished");
     expect(run()).toEqual(game);
+  });
+
+  it.each([["easy", "medium"], ["medium", "hard"]] as const)("%s perd contre %s", (weak, strong) => {
+    for (const side of [0, 1] as const) {
+      const game = createGame();
+      while (game.phase !== "finished" && game.tick < 20 * 60 * TICK_RATE) {
+        const level = (s: Side) => (s === side ? strong : weak);
+        step(game, [botInput(game, 0, level(0)), botInput(game, 1, level(1))]);
+      }
+      expect(game.winner).toBe(side);
+    }
   });
 });
 

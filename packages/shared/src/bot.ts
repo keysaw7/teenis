@@ -4,20 +4,43 @@ import {
 } from "./simulation.ts";
 import type { GameState, PlayerInput, Side } from "./types.ts";
 
-/** Réglages de difficulté du bot. */
-const BOT = {
-  speed: 0.72,
+export const BOT_LEVELS = ["easy", "medium", "hard"] as const;
+export type BotLevel = (typeof BOT_LEVELS)[number];
+
+interface BotSkill {
+  /** Part de la vitesse de course utilisée. */
+  speed: number;
   /** Temps avant de réagir à une frappe adverse. */
-  reaction: 0.3,
+  reaction: number;
   /** Erreur de placement maximale, en unités du monde. */
-  error: 105,
-  smashChance: 0.35,
-  headChance: 0.3,
+  error: number;
+  smashChance: number;
+  headChance: number;
   /** Chance de lever le ballon pour tenter une retournée. */
-  liftChance: 0.15,
+  liftChance: number;
   /** Chance de relever encore, comme un jongle. */
-  juggleChance: 0.25,
-} as const;
+  juggleChance: number;
+  /** Chance de viser le côté laissé libre par l'adversaire. */
+  openSideChance: number;
+  /** Écart maximal du tir vers les côtés, de 0 (au centre) à 1 (près des lignes). */
+  width: number;
+}
+
+/** Réglages de difficulté du bot. */
+const SKILLS: Record<BotLevel, BotSkill> = {
+  easy: {
+    speed: 0.63, reaction: 0.4, error: 120, smashChance: 0.08, headChance: 0.1,
+    liftChance: 0, juggleChance: 0, openSideChance: 0.35, width: 0.45,
+  },
+  medium: {
+    speed: 0.72, reaction: 0.3, error: 105, smashChance: 0.35, headChance: 0.3,
+    liftChance: 0.15, juggleChance: 0.25, openSideChance: 0.7, width: 0.8,
+  },
+  hard: {
+    speed: 0.92, reaction: 0.15, error: 60, smashChance: 0.55, headChance: 0.35,
+    liftChance: 0.25, juggleChance: 0.2, openSideChance: 0.88, width: 0.95,
+  },
+};
 
 /** Nombre entre 0 et 1, stable pendant toute une frappe : le bot n'hésite pas. */
 function noise(state: GameState, side: Side, salt: number): number {
@@ -57,7 +80,8 @@ function airPoint(state: GameState, height: number): { x: number; z: number; lan
   return isClose ? { x, z: ball.z + ball.vz * t, landsIn: true } : null;
 }
 
-export function botInput(state: GameState, side: Side): PlayerInput {
+export function botInput(state: GameState, side: Side, level: BotLevel = "medium"): PlayerInput {
+  const skill = SKILLS[level];
   const me = state.players[side];
   const opponent = state.players[otherSide(side)];
   const { ball } = state;
@@ -67,7 +91,7 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     const dx = x - me.x;
     const dz = z - me.z;
     const gap = Math.sqrt(dx * dx + dz * dz);
-    const speed = gap < 12 ? 0 : Math.min(1, gap / 60) * BOT.speed;
+    const speed = gap < 12 ? 0 : Math.min(1, gap / 60) * skill.speed;
     return { moveX: gap && (dx / gap) * speed, moveZ: gap && (dz / gap) * speed, jump, kick };
   };
 
@@ -75,7 +99,8 @@ export function botInput(state: GameState, side: Side): PlayerInput {
   const away = opponent.z > 0 ? -1 : 1;
   const aim: PlayerInput = {
     moveX: dir * (noise(state, side, 1) < 0.25 ? -0.7 : 0.6),
-    moveZ: (noise(state, side, 4) < 0.7 ? away : -away) * (0.2 + 0.6 * noise(state, side, 5)),
+    moveZ: (noise(state, side, 4) < skill.openSideChance ? away : -away) *
+      (0.2 + (skill.width - 0.2) * noise(state, side, 5)),
     jump: false,
     kick: true,
   };
@@ -84,10 +109,10 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     return state.phaseTime > 1.1 && !me.kickHeld ? aim : goTo(me.x, 0);
   }
   // Sur certaines frappes, il monte au filet pour tenter un smash.
-  const isAttacking = noise(state, side, 6) < BOT.smashChance;
+  const isAttacking = noise(state, side, 6) < skill.smashChance;
   const homeX = -dir * COURT.halfLength * (isAttacking ? 0.5 : 0.8);
   if (state.phase !== "rally" || state.hitter === side) return goTo(homeX, 0);
-  if (state.sinceKick < BOT.reaction) return goTo(me.x, me.z);
+  if (state.sinceKick < skill.reaction) return goTo(me.x, me.z);
 
   if (state.lifts > 0) {
     const gravity = ballGravity(state.rally);
@@ -96,7 +121,7 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     const shot = me.kickHeld ? null : shotFor(state, side);
     if (me.y > 0) return shot === "bicycle" && ball.vy < 0 ? aim : moving;
     if (ball.vy > 0) return moving;
-    if (state.lifts < LIFT.max && noise(state, side, 8 + state.lifts) < BOT.juggleChance) {
+    if (state.lifts < LIFT.max && noise(state, side, 8 + state.lifts) < skill.juggleChance) {
       const spot = timeToHeight(ball, 90, gravity) ?? 0;
       const under = goTo(ball.x + ball.vx * spot - dir * 15, ball.z + ball.vz * spot);
       return { ...under, jump: ball.y < 110 && canLift(state, side) && !me.jumpHeld };
@@ -112,14 +137,14 @@ export function botInput(state: GameState, side: Side): PlayerInput {
     return point && Math.abs(point.x - me.x) < 170 && Math.abs(point.z - me.z) < 170 ? point : null;
   };
   // Parfois de la tête, sinon en smash.
-  const headSpot = noise(state, side, 7) < BOT.headChance ? nearby(190) : null;
+  const headSpot = noise(state, side, 7) < skill.headChance ? nearby(190) : null;
   const smashSpot = headSpot ? null : nearby(220);
   const target = headSpot ?? smashSpot ?? meetingPoint(state);
   // Le ballon va sortir : on le laisse filer.
   if (!target.landsIn) return goTo(homeX, 0);
 
-  const errorX = (noise(state, side, 2) - 0.5) * 2 * BOT.error;
-  const errorZ = (noise(state, side, 3) - 0.5) * 2 * BOT.error;
+  const errorX = (noise(state, side, 2) - 0.5) * 2 * skill.error;
+  const errorZ = (noise(state, side, 3) - 0.5) * 2 * skill.error;
   const moving = goTo(target.x - dir * 30 + errorX, target.z + errorZ);
   const isAbove = ball.y < 290 && ball.y > LIFT.maxHeight && Math.abs(ball.x - me.x) < 120 && Math.abs(ball.z - me.z) < 90;
   if (smashSpot && isAbove && me.y === 0) return { ...moving, jump: !me.jumpHeld };
@@ -132,6 +157,6 @@ export function botInput(state: GameState, side: Side): PlayerInput {
   const isLeaving = (me.x - ball.x) * dir > 40;
   const isComingDown = ball.vy < 0 && ball.y < 130;
   if (!isComingDown && !isLeaving) return moving;
-  const wantsLift = noise(state, side, 8) < BOT.liftChance && canLift(state, side) && !me.jumpHeld;
+  const wantsLift = noise(state, side, 8) < skill.liftChance && canLift(state, side) && !me.jumpHeld;
   return wantsLift ? { ...goTo(me.x, me.z), jump: true } : aim;
 }

@@ -3,6 +3,7 @@ import { BALL, canLift, createGame } from "@jeumaza/shared";
 import type { GameEvent, GameState, Side } from "@jeumaza/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { Controls } from "../input/Controls.ts";
+import { chosenLevel } from "../level.ts";
 import { LocalMatch } from "../match.ts";
 import type { Match } from "../match.ts";
 import type { OnlineSession } from "../online/OnlineSession.ts";
@@ -48,7 +49,7 @@ export class MatchScene extends Phaser.Scene {
     this.audio = GameAudio.forScene(this);
     this.audio.enter("match", this.map);
     this.effects = new Effects(this);
-    this.match = this.online?.match ?? new LocalMatch();
+    this.match = this.online?.match ?? new LocalMatch(chosenLevel());
     this.isOver = false;
     addSoundButton(this);
     this.drawMap();

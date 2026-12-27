@@ -1,16 +1,15 @@
 import * as Phaser from "phaser";
 import type { Side } from "@jeumaza/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
-import { COLORS, TEAM_NAMES, displayStyle, textStyle } from "../theme.ts";
+import { COLORS, TEAM_NAMES, textStyle } from "../theme.ts";
 import { addMenuButton, addSoundButton } from "../view/button.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
-import { drawSlab } from "../view/slab.ts";
 import { equipSkin, equippedSkin, preloadSkinPreviews, SKINS, TEAMS } from "../view/skins.ts";
 import { addStadium } from "../view/stadium.ts";
+import { addTabs } from "../view/tabs.ts";
 
 const CENTER = WORLD_VIEW.width / 2;
 const CARD = { width: 336, height: 480, gap: 30, y: 529 };
-const TAB = { width: 240, height: 74, gap: 4, y: 197 };
 
 interface SkinCard {
   x: number;
@@ -22,7 +21,6 @@ interface SkinCard {
 export class SkinsScene extends Phaser.Scene {
   private side: Side = 0;
   private cards: SkinCard[] = [];
-  private tabs!: [Phaser.GameObjects.Graphics, Phaser.GameObjects.Graphics];
 
   constructor() {
     super("Skins");
@@ -41,7 +39,13 @@ export class SkinsScene extends Phaser.Scene {
     this.input.keyboard?.once("keydown-ESC", back);
 
     this.add.text(CENTER, 95, "Vestiaire", textStyle(104)).setOrigin(0.5);
-    this.tabs = [this.addTeamTab(0), this.addTeamTab(1)];
+    const teams = ([0, 1] as const).map((value) => (
+      { value, label: TEAM_NAMES[value].toUpperCase(), color: COLORS.teams[value] }
+    ));
+    addTabs<Side>(this, CENTER, 197, teams, this.side, (side) => {
+      this.side = side;
+      this.refresh();
+    });
     this.cards = SKINS.map(({ name, id }, index) => {
       const x = CENTER + (index - (SKINS.length - 1) / 2) * (CARD.width + CARD.gap);
       const panel = this.add.graphics();
@@ -59,27 +63,7 @@ export class SkinsScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private addTeamTab(side: Side): Phaser.GameObjects.Graphics {
-    const x = CENTER + (side === 0 ? -1 : 1) * (TAB.width + TAB.gap) / 2;
-    const panel = this.add.graphics().setPosition(x, TAB.y);
-    this.add.text(x, TAB.y, TEAM_NAMES[side].toUpperCase(), displayStyle(42)).setOrigin(0.5);
-    this.add.zone(x, TAB.y, TAB.width, TAB.height).setInteractive({ useHandCursor: true })
-      .on("pointerup", () => {
-        this.side = side;
-        GameAudio.forScene(this).click();
-        this.refresh();
-      });
-    return panel;
-  }
-
   private refresh(): void {
-    for (const side of [0, 1] as const) {
-      const active = this.side === side;
-      const tab = this.tabs[side];
-      tab.clear();
-      drawSlab(tab, 0, 0, TAB.width, TAB.height, active ? COLORS.teams[side] : COLORS.neutral, 6);
-    }
-
     const team = TEAMS[this.side];
     this.cards.forEach(({ x, panel, player, status }, index) => {
       const skin = SKINS[index]!;

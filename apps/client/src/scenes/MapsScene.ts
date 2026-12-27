@@ -1,10 +1,13 @@
 import * as Phaser from "phaser";
 import { GameAudio } from "../audio/GameAudio.ts";
-import { textStyle } from "../theme.ts";
+import { BOT_LEVELS } from "@jeumaza/shared";
+import { chooseLevel, chosenLevel, LEVEL_NAMES } from "../level.ts";
+import { COLORS, textStyle } from "../theme.ts";
 import { addMenuButton, addSoundButton } from "../view/button.ts";
 import { chooseMap, chosenMap, loadMap, MAPS, preloadPreviews, previewKey } from "../view/maps.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
 import { addStadium } from "../view/stadium.ts";
+import { addTabs } from "../view/tabs.ts";
 import type { LobbyData } from "./LobbyScene.ts";
 import type { MatchData } from "./MatchScene.ts";
 
@@ -17,7 +20,7 @@ const CENTER = WORLD_VIEW.width / 2;
 const CARD = { width: 520, height: 326, gapX: 34, gapY: 26, top: 168, columns: 3 };
 const PREVIEW = { width: 500, height: 231 };
 
-/** Choix du terrain avant un match : toucher une carte lance la suite. */
+/** Choix du terrain, et du niveau du bot, avant un match : toucher une carte lance la suite. */
 export class MapsScene extends Phaser.Scene {
   private isHost = false;
   private isLeaving = false;
@@ -43,6 +46,13 @@ export class MapsScene extends Phaser.Scene {
     addSoundButton(this);
     this.input.keyboard?.once("keydown-ESC", back);
     const title = this.add.text(CENTER, 86, "Choisis le terrain", textStyle(80)).setOrigin(0.5);
+    if (!this.isHost) {
+      title.setY(40).setFontSize(46);
+      const levels = BOT_LEVELS.map((value) => (
+        { value, label: LEVEL_NAMES[value].toUpperCase(), color: COLORS.primary }
+      ));
+      addTabs(this, CENTER, 113, levels, chosenLevel(), chooseLevel);
+    }
 
     MAPS.forEach(({ id, name }, index) => {
       const column = index % CARD.columns;
